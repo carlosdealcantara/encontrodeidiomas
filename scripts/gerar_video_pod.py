@@ -9,8 +9,16 @@ Uso:
     python scripts/gerar_video_pod.py --pod 2 --audio caminho/audio.ogg --url "https://..."
 """
 
+import gc
 import os
 import sys
+
+# Garante que CTranslate2 use oneDNN em vez do MKL no Windows ANTES de importar faster_whisper/ctranslate2
+os.environ["CT2_USE_MKL"] = "0"
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+if os.path.isdir(r"D:\huggingface_cache\hub"):
+    os.environ.setdefault("HF_HOME", r"D:\huggingface_cache")
+
 import json
 import argparse
 import subprocess
@@ -29,10 +37,6 @@ def get_downloads_dir():
     if not downloads.exists():
         downloads.mkdir(parents=True, exist_ok=True)
     return downloads
-
-# Garante que CTranslate2 use oneDNN em vez do MKL no Windows, eliminando 100% dos erros de mkl_malloc
-os.environ["CT2_USE_MKL"] = "0"
-os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
 def to_ass_time(seconds):
     h = int(seconds // 3600)
@@ -64,8 +68,8 @@ def get_audio_duration(audio_path):
 
 
 def transcribe_audio(audio_path):
-    """Roda o Faster-Whisper usando exclusivamente o modelo large-v3-turbo 100% offline."""
-    print("🎧 [1/5] Transcrevendo áudio via Faster-Whisper (large-v3-turbo local 100% offline)...")
+    """Roda o Faster-Whisper 100% offline com large-v3-turbo e fallback local para small sob pressão de RAM."""
+    print("🎧 [1/5] Transcrevendo áudio via Faster-Whisper (100% offline, oneDNN)...")
     temp_whisper_wav = None
     transcribe_input = audio_path
     if get_audio_codec(audio_path) == "opus":
@@ -77,35 +81,31 @@ def transcribe_audio(audio_path):
         )
         transcribe_input = temp_whisper_wav
 
+    last_err = None
     try:
-        try:
-            model = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=2, local_files_only=True)
-            segments, _info = model.transcribe(
-                transcribe_input,
-                beam_size=1,
-                condition_on_previous_text=False,
-                vad_filter=True,
-                vad_parameters=dict(min_silence_duration_ms=500),
-                no_speech_threshold=0.6
-            )
-            res = list(segments)
-            print("✅ Transcrição concluída com sucesso com large-v3-turbo!")
-            return res
-        except Exception as e:
-            # Se por acaso falhar local_files_only na inicialização direta, tenta sem a flag mas mantendo o modelo único
-            print(f"⚠️ Tentando carregar modelo large-v3-turbo: {e}")
-            model = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=2)
-            segments, _info = model.transcribe(
-                transcribe_input,
-                beam_size=1,
-                condition_on_previous_text=False,
-                vad_filter=True,
-                vad_parameters=dict(min_silence_duration_ms=500),
-                no_speech_threshold=0.6
-            )
-            res = list(segments)
-            print("✅ Transcrição concluída com sucesso!")
-            return res
+        for model_name in ("large-v3-turbo", "small"):
+            model = None
+            try:
+                model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=2, local_files_only=True)
+                segments, _info = model.transcribe(
+                    transcribe_input,
+                    beam_size=1,
+                    condition_on_previous_text=False,
+                    vad_filter=True,
+                    vad_parameters=dict(min_silence_duration_ms=500),
+                    no_speech_threshold=0.6
+                )
+                res = list(segments)
+                print(f"✅ Transcrição concluída com sucesso com {model_name}!")
+                return res
+            except Exception as e:
+                print(f"⚠️ Falha com modelo '{model_name}': {e}")
+                last_err = e
+            finally:
+                if model is not None:
+                    del model
+                    gc.collect()
+        raise RuntimeError(f"Não foi possível transcrever com nenhum modelo local: {last_err}")
     finally:
         if temp_whisper_wav and os.path.exists(temp_whisper_wav):
             os.remove(temp_whisper_wav)
@@ -287,7 +287,7 @@ def destutter_pcm(audio, sample_rate=48000):
                 if isolated or boundary_stutter:
                     mask[k:k + 4] = True
 
-    out = audio.copy()
+    out = audio if audio.flags.writeable else audio.copy()
     cleaned_runs = 0
     fade_len = int(sample_rate * 0.005)
     i = 0
