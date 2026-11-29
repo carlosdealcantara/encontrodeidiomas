@@ -83,10 +83,10 @@ def transcribe_audio(audio_path):
 
     last_err = None
     try:
-        for model_name in ("large-v3-turbo", "small"):
+        for model_name, threads in (("large-v3-turbo", 2), ("large-v3-turbo", 1), ("small", 2)):
             model = None
             try:
-                model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=2, local_files_only=True)
+                model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=threads, local_files_only=True)
                 segments, _info = model.transcribe(
                     transcribe_input,
                     beam_size=1,
@@ -96,10 +96,10 @@ def transcribe_audio(audio_path):
                     no_speech_threshold=0.6
                 )
                 res = list(segments)
-                print(f"✅ Transcrição concluída com sucesso com {model_name}!")
+                print(f"✅ Transcrição concluída com sucesso com {model_name} (threads={threads})!")
                 return res
             except Exception as e:
-                print(f"⚠️ Falha com modelo '{model_name}': {e}")
+                print(f"⚠️ Falha com modelo '{model_name}' (threads={threads}): {e}")
                 last_err = e
             finally:
                 if model is not None:
