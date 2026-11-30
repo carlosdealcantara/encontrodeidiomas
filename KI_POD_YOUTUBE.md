@@ -1,5 +1,11 @@
 # KI: Pipeline de Conversão Pod (Áudio) para Vídeo do YouTube
 
+> [!IMPORTANT]
+> **⚠️ LEITURA OBRIGATÓRIA COMPLETA — ESTE ARQUIVO TEM 318+ LINHAS**
+> A IA **DEVE** garantir que leu 100% deste arquivo antes de iniciar qualquer entrega.
+> A ferramenta de leitura retorna no máximo 200 linhas por chamada. Se a resposta exibir `Showing lines 1-200 of X`, é **obrigatório** fazer uma segunda leitura a partir da linha 200 até o fim antes de prosseguir.
+> **Nunca entregar títulos, descrição ou prompt de thumbnail sem ter lido a seção completa da Seção C (Thumbnail) — que começa na linha 184 e vai até o final do arquivo.**
+
 Esta base de conhecimento documenta o pipeline completo de reaproveitamento de áudios do Pod (Pill of the Day) para o canal do YouTube e redes verticais (Reels / Shorts / TikTok) do professor Carlos de Alcântara.
 
 ---
