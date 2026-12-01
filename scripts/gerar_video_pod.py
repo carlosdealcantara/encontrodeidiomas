@@ -430,7 +430,7 @@ def _render_video(bg_path, clean_audio_path, ass_path, duration_sec, output_file
 
     v_prefix = "crop=ih*9/16:ih,scale=1080:1920," if crop_vertical else ""
     pts_suffix = f",setpts=PTS/{speed}" if speed != 1.0 else ""
-    filter_complex = f"[0:v]{v_prefix}subtitles={ass_clean}{pts_suffix}[v];[1:a]{af}[a]"
+    filter_complex = f"[0:v]{v_prefix}subtitles={ass_clean}{pts_suffix},setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709[v];[1:a]{af}[a]"
 
     cmd = [
         "ffmpeg", "-y",
