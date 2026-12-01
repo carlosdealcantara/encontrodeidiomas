@@ -572,6 +572,7 @@ async function connectToWhatsApp() {
 
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', (m) => {
+        console.log('[UPSERT]', m.type, m.messages?.length, m.messages?.[0]?.key?.remoteJid, 'hasMsg:', !!m.messages?.[0]?.message);
         if (m && Array.isArray(m.messages)) {
             for (const msg of m.messages) {
                 if (msg && msg.key && msg.key.id && msg.message) {
