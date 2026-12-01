@@ -40,8 +40,8 @@ echo "<h2>Iniciando Varredura do Motor de Meetups (Cron Job)</h2>";
 
 $hoje             = new DateTime();
 $diaDaSemanaAtual = (int)$hoje->format('N'); // 1=Seg, 7=Dom
-$horaAtualReal    = (int)$hoje->format('H');
-$minutosAtual     = (int)$hoje->format('i');
+$horaAtualReal    = isset($_GET['mock_hora']) ? (int)$_GET['mock_hora'] : (int)$hoje->format('H');
+$minutosAtual     = isset($_GET['mock_min'])  ? (int)$_GET['mock_min']  : (int)$hoje->format('i');
 $totalMinAtual    = $horaAtualReal * 60 + $minutosAtual;
 $semanaIso        = (int)$hoje->format('W');
 $dataDisparo      = $hoje->format('Y-m-d');
