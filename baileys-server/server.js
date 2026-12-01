@@ -96,7 +96,7 @@ function cleanStaleAuthFiles(authDirectory, maxAgeDays = 14) {
 
 // Agenda limpeza automática diária (a cada 24 horas)
 setInterval(() => {
-    cleanStaleAuthFiles(path.join(dataDir, 'auth_info_baileys'), 2);
+    cleanStaleAuthFiles(path.join(dataDir, 'auth_info_baileys'), 7);
 }, 24 * 60 * 60 * 1000);
 
 function isDedupKeyPresent(key) {
@@ -468,7 +468,7 @@ function setJobStatus(jobId, status) {
 // Connect to WhatsApp
 async function connectToWhatsApp() {
     // Executa autolimpeza de pre-keys e sessões mortas (>14 dias) na inicialização
-    cleanStaleAuthFiles(path.join(dataDir, 'auth_info_baileys'), 2);
+    cleanStaleAuthFiles(path.join(dataDir, 'auth_info_baileys'), 7);
     const { state, saveCreds } = await useMultiFileAuthState(path.join(dataDir, 'auth_info_baileys'));
     let versionInfo = await fetchLatestWaWebVersion({});
     if (!versionInfo?.isLatest || versionInfo?.error || !Array.isArray(versionInfo?.version)) {
@@ -572,7 +572,6 @@ async function connectToWhatsApp() {
 
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', (m) => {
-        console.log('[UPSERT]', m.type, m.messages?.length, m.messages?.[0]?.key?.remoteJid, 'hasMsg:', !!m.messages?.[0]?.message);
         if (m && Array.isArray(m.messages)) {
             for (const msg of m.messages) {
                 if (msg && msg.key && msg.key.id && msg.message) {
