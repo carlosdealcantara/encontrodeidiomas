@@ -194,12 +194,15 @@ def download_background(youtube_url, temp_dir):
     # ativa o experimento SABR nesses clientes, bloqueando formatos DASH e forçando
     # fallback para o formato combinado 360p (formato 18). O cliente padrão (visionOS/web)
     # tem acesso completo a todos os formatos DASH, incluindo 1080p+.
-    # Seletor de formato: prefere H.264 MP4 1080p (compatibilidade máxima) + áudio M4A.
+    # Seletor de formato: prefere H.264 SDR MP4 1080p (compatibilidade máxima) + áudio M4A.
     bg_template = os.path.join(temp_dir, "bg_video.%(ext)s")
     cmd = [
         sys.executable, "-m", "yt_dlp",
         "-f", (
-            "bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]"
+            "bestvideo[ext=mp4][height<=1080][dynamic_range=SDR][vcodec^=avc1]+bestaudio[ext=m4a]"
+            "/bestvideo[ext=mp4][height<=1080][dynamic_range=SDR]+bestaudio[ext=m4a]"
+            "/bestvideo[height<=1080][dynamic_range=SDR]+bestaudio"
+            "/bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]"
             "/bestvideo[ext=mp4][height<=1080]+bestaudio"
             "/bestvideo[height<=1080]+bestaudio"
             "/best[height<=1080]"
@@ -428,9 +431,17 @@ def _render_video(bg_path, clean_audio_path, ass_path, duration_sec, output_file
     target_duration = duration_sec / speed
     af = audio_filter or "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"
 
-    v_prefix = "crop=ih*9/16:ih,scale=1080:1920," if crop_vertical else ""
+    v_prefix = "crop=ih*9/16:ih,scale=1080:1920,setsar=1," if crop_vertical else "setsar=1,"
     pts_suffix = f",setpts=PTS/{speed}" if speed != 1.0 else ""
-    filter_complex = f"[0:v]{v_prefix}subtitles={ass_clean}{pts_suffix},setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709[v];[1:a]{af}[a]"
+    sdr_clean = (
+        ",fps=30,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+        ",sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA"
+        ",sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL"
+        ",sidedata=mode=delete:type=DYNAMIC_HDR_PLUS"
+        ",sidedata=mode=delete:type=DOVI_RPU_BUFFER"
+        ",sidedata=mode=delete:type=DOVI_METADATA"
+    )
+    filter_complex = f"[0:v]{v_prefix}subtitles={ass_clean}{pts_suffix}{sdr_clean}[v];[1:a]{af}[a]"
 
     cmd = [
         "ffmpeg", "-y",
@@ -442,6 +453,8 @@ def _render_video(bg_path, clean_audio_path, ass_path, duration_sec, output_file
         "-map", "[a]",
         "-c:v", "libx264",
         "-pix_fmt", "yuv420p",
+        "-profile:v", "high",
+        "-level:v", "4.0",
         "-colorspace", "bt709",
         "-color_primaries", "bt709",
         "-color_trc", "bt709",
