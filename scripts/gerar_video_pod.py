@@ -83,7 +83,7 @@ def transcribe_audio(audio_path):
 
     last_err = None
     try:
-        for model_name, threads in (("large-v3-turbo", 2), ("large-v3-turbo", 1), ("small", 2)):
+        for model_name, threads in (("large-v3-turbo", 4), ("large-v3-turbo", 1), ("small", 2)):
             model = None
             try:
                 model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=threads, local_files_only=True)
@@ -441,9 +441,11 @@ def _render_video(bg_path, clean_audio_path, ass_path, duration_sec, output_file
         "-map", "[v]",
         "-map", "[a]",
         "-c:v", "libx264",
+        "-pix_fmt", "yuv420p",
         "-preset", "veryfast",
-        "-x264-params", "threads=4:rc-lookahead=10",
+        "-x264-params", "threads=6:rc-lookahead=10",
         "-crf", "24",
+        "-movflags", "+faststart",
         "-c:a", "aac",
         "-b:a", "128k",
         str(output_file)
