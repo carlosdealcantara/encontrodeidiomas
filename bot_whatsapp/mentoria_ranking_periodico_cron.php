@@ -97,7 +97,8 @@ foreach ($langs as $lang) {
     // BUSCAR DADOS filtrados por lang_id
     // -------------------------------------------------------
     $stmt = $conn->prepare("
-        SELECT member_jid, MAX(member_name) as member_name,
+        SELECT member_jid,
+               MAX(CASE WHEN member_name NOT IN ('Unknown', 'Desconhecido', '') AND member_name IS NOT NULL THEN member_name ELSE NULL END) as member_name,
                SUM(dedication_pts) as total_ded,
                SUM(social_msgs)    as total_msgs,
                SUM(social_reacts)  as total_reacts
@@ -108,6 +109,17 @@ foreach ($langs as $lang) {
     ");
     $stmt->execute([$startDate, $endDate, $lang]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($rows as &$r) {
+        $nomeAtual = trim($r['member_name'] ?? '');
+        if ($nomeAtual === '' || $nomeAtual === 'Unknown' || $nomeAtual === 'Desconhecido') {
+            $resolved = resolveMentoriaMemberName($conn, $r['member_jid'], $lang);
+            if ($resolved !== 'Unknown') {
+                $r['member_name'] = $resolved;
+            }
+        }
+    }
+    unset($r);
 
     $dedication = [];
     $msgs       = [];
