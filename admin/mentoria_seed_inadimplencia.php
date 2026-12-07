@@ -89,3 +89,15 @@ foreach (['mentoria_pix_footer', 'mentoria_pix_footer_es'] as $pixKey) {
     $val = getSetting($pixKey, '(não definido)');
     echo "<h4>{$pixKey}:</h4><pre>" . htmlspecialchars($val) . "</pre>";
 }
+
+if (isset($_GET['diag_dependente']) && $_GET['diag_dependente'] == '1') {
+    echo "<hr><h3>Diagnóstico Elder / Ana Beatriz:</h3>";
+    $stmt = $conn->query("SELECT id, nome, telefone, status_aluno, status_pagamento, proximo_vencimento, responsavel_financeiro_id FROM mentoria_alunos WHERE nome LIKE '%Elder%' OR nome LIKE '%Ana Beatriz%'");
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    echo "<pre>" . htmlspecialchars(print_r($rows, true)) . "</pre>";
+    if ($rows) {
+        $ids = implode(',', array_map('intval', array_column($rows, 'id')));
+        $stmtLogs = $conn->query("SELECT l.id, l.aluno_id, l.mensagem_id, l.data_disparo, m.cenario, m.dias_antes FROM mentoria_logs l LEFT JOIN mentoria_mensagens m ON m.id = l.mensagem_id WHERE l.aluno_id IN ($ids) ORDER BY l.id DESC LIMIT 20");
+        echo "<h4>Últimos logs (mentoria_logs):</h4><pre>" . htmlspecialchars(print_r($stmtLogs->fetchAll(PDO::FETCH_ASSOC), true)) . "</pre>";
+    }
+}
