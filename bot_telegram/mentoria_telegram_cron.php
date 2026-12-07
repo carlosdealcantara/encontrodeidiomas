@@ -118,6 +118,11 @@ function sendTelegramMsg($msg, $token, $chatId) {
 
 
 foreach ($alunos as $aluno) {
+    // Dependentes financeiros não geram aviso de cobrança direta.
+    if (!empty($aluno['responsavel_financeiro_id'])) {
+        continue;
+    }
+
     if(strpos($aluno['proximo_vencimento'], '-0001') !== false || substr($aluno['proximo_vencimento'], 0, 4) == '1900') {
         continue;
     }
