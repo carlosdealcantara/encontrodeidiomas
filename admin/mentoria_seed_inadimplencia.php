@@ -36,7 +36,7 @@ $novosTemplates = [
         'lang_id'    => 'en',
         'cenario'    => 'Última Chamada de Regularização (+5 dias de atraso)',
         'dias_antes' => -5,
-        'texto'      => "Olá, {nome}! Esta é a nossa última chamada referente à sua vaga na mentoria de {idioma}.\n\nPara reativar suas aulas mantendo a condição especial de *{valor_antigo}/mês*, o valor da taxa de regularização hoje é de *{multa_total}* ({dias_atraso} dias de atraso).\n\nOu, se preferir, você pode reativar pela *Opção 1* de reajuste (*{valor_reajustado}/mês*) sem taxa adicional hoje.\n\nCaso decida dar uma pausa nos estudos neste momento, você continuará como membro da nossa comunidade nos grupos abertos. Se desejar retornar, me dê um retorno por aqui até o final do dia!"
+        'texto'      => "Olá, {nome}! Esta é a nossa última chamada referente à sua vaga na mentoria de {idioma}.\n\nPara reativar suas aulas mantendo a sua mensalidade de *{valor_antigo}/mês*, o valor da taxa de regularização hoje é de *{multa_total}* ({dias_atraso} dias de atraso).\n\nOu, se preferir, você pode reativar pela *Opção 1* de reajuste (*{valor_reajustado}/mês*) sem taxa adicional hoje.\n\nCaso decida dar uma pausa nos estudos neste momento, você continuará como membro da nossa comunidade nos grupos abertos. Se desejar retornar, me dê um retorno por aqui até o final do dia!"
     ],
 
     // --- ESPANHOL ('es') ---
@@ -56,7 +56,7 @@ $novosTemplates = [
         'lang_id'    => 'es',
         'cenario'    => 'Última Chamada de Regularização (+5 dias de atraso)',
         'dias_antes' => -5,
-        'texto'      => "Olá, {nome}! Esta é a nossa última chamada referente à sua vaga na mentoria de {idioma}.\n\nPara reativar suas aulas mantendo a condição especial de *{valor_antigo}/mês*, o valor da taxa de regularização hoje é de *{multa_total}* ({dias_atraso} dias de atraso).\n\nOu, se preferir, você pode reativar pela *Opção 1* de reajuste (*{valor_reajustado}/mês*) sem taxa adicional hoje.\n\nCaso decida dar uma pausa nos estudos neste momento, você continuará como membro da nossa comunidade nos grupos abertos. Se desejar retornar, me dê um retorno por aqui até o final do dia!"
+        'texto'      => "Olá, {nome}! Esta é a nossa última chamada referente à sua vaga na mentoria de {idioma}.\n\nPara reativar suas aulas mantendo a sua mensalidade de *{valor_antigo}/mês*, o valor da taxa de regularização hoje é de *{multa_total}* ({dias_atraso} dias de atraso).\n\nOu, se preferir, você pode reativar pela *Opção 1* de reajuste (*{valor_reajustado}/mês*) sem taxa adicional hoje.\n\nCaso decida dar uma pausa nos estudos neste momento, você continuará como membro da nossa comunidade nos grupos abertos. Se desejar retornar, me dê um retorno por aqui até o final do dia!"
     ],
 ];
 
@@ -78,3 +78,9 @@ foreach ($novosTemplates as $tpl) {
 }
 
 echo "<br><h3>Todos os templates foram sincronizados com sucesso no banco de dados!</h3>";
+
+echo "<hr><h3>Rodapés PIX atuais no banco:</h3>";
+foreach (['mentoria_pix_footer', 'mentoria_pix_footer_es'] as $pixKey) {
+    $val = getSetting($pixKey, '(não definido)');
+    echo "<h4>{$pixKey}:</h4><pre>" . htmlspecialchars($val) . "</pre>";
+}
