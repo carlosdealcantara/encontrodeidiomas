@@ -80,6 +80,11 @@ foreach ($novosTemplates as $tpl) {
 echo "<br><h3>Todos os templates foram sincronizados com sucesso no banco de dados!</h3>";
 
 echo "<hr><h3>Rodapés PIX atuais no banco:</h3>";
+if (isset($_GET['fix_pix']) && $_GET['fix_pix'] == '1') {
+    $pixFormatado = "🔑 Chave PIX (CPF) para renovação:\n01811018157\nFavorecido: Carlos Alberto de Alcântara Júnior";
+    updateSetting('mentoria_pix_footer', $pixFormatado);
+    echo "<p>✅ <b>mentoria_pix_footer</b> atualizado com quebras de linha!</p>";
+}
 foreach (['mentoria_pix_footer', 'mentoria_pix_footer_es'] as $pixKey) {
     $val = getSetting($pixKey, '(não definido)');
     echo "<h4>{$pixKey}:</h4><pre>" . htmlspecialchars($val) . "</pre>";
