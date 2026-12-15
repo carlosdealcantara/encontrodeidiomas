@@ -425,13 +425,17 @@ def measure_loudnorm(clean_wav_path):
     return audio_filter
 
 
-def _render_video(bg_path, clean_audio_path, ass_path, duration_sec, output_file, speed=1.0, audio_filter=None, crop_vertical=False):
+def _render_video(bg_path, clean_audio_path, ass_path, duration_sec, output_file, speed=1.0, bg_speed=None, audio_filter=None, crop_vertical=False):
     """Helper compartilhado de renderização FFmpeg para horizontal (16:9) e vertical (9:16)."""
     ass_clean = ass_path.replace("\\", "/").replace(":", "\\:")
     target_duration = duration_sec / speed
+    effective_bg_speed = bg_speed if bg_speed is not None else speed
     af = audio_filter or "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"
 
     v_prefix = "crop=ih*9/16:ih,scale=1080:1920,setsar=1," if crop_vertical else "setsar=1,"
+    bg_rel_speed = effective_bg_speed / speed
+    if abs(bg_rel_speed - 1.0) > 1e-4:
+        v_prefix += f"setpts=PTS/{bg_rel_speed:.6f},"
     pts_suffix = f",setpts=PTS/{speed}" if speed != 1.0 else ""
     sdr_clean = (
         ",fps=30,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
@@ -469,17 +473,17 @@ def _render_video(bg_path, clean_audio_path, ass_path, duration_sec, output_file
     subprocess.run(cmd, check=True)
 
 
-def render_horizontal(bg_path, clean_audio_path, ass_path, duration_sec, output_file, speed=1.0, audio_filter=None):
+def render_horizontal(bg_path, clean_audio_path, ass_path, duration_sec, output_file, speed=1.0, bg_speed=None, audio_filter=None):
     """Renderiza o vídeo horizontal 16:9 (1920x1080) para YouTube."""
-    print(f"🎬 [3/5] Renderizando vídeo HORIZONTAL 16:9 (velocidade: {speed}x)...")
-    _render_video(bg_path, clean_audio_path, ass_path, duration_sec, output_file, speed=speed, audio_filter=audio_filter, crop_vertical=False)
+    print(f"🎬 [3/5] Renderizando vídeo HORIZONTAL 16:9 (áudio: {speed}x, vídeo: {bg_speed or speed}x)...")
+    _render_video(bg_path, clean_audio_path, ass_path, duration_sec, output_file, speed=speed, bg_speed=bg_speed, audio_filter=audio_filter, crop_vertical=False)
     print(f"✅ Horizontal exportado: {output_file}")
 
 
-def render_vertical(bg_path, clean_audio_path, ass_path, duration_sec, output_file, speed=1.0, audio_filter=None):
+def render_vertical(bg_path, clean_audio_path, ass_path, duration_sec, output_file, speed=1.0, bg_speed=None, audio_filter=None):
     """Renderiza o vídeo vertical 9:16 (1080x1920) para Reels / Shorts / TikTok."""
-    print(f"📱 [4/5] Renderizando vídeo VERTICAL 9:16 (velocidade: {speed}x)...")
-    _render_video(bg_path, clean_audio_path, ass_path, duration_sec, output_file, speed=speed, audio_filter=audio_filter, crop_vertical=True)
+    print(f"📱 [4/5] Renderizando vídeo VERTICAL 9:16 (áudio: {speed}x, vídeo: {bg_speed or speed}x)...")
+    _render_video(bg_path, clean_audio_path, ass_path, duration_sec, output_file, speed=speed, bg_speed=bg_speed, audio_filter=audio_filter, crop_vertical=True)
     print(f"✅ Vertical exportado: {output_file}")
 
 
@@ -491,6 +495,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", help="Caminho customizado para o vídeo horizontal (padrão: ~/Downloads/podX.mp4)")
     parser.add_argument("--speed", type=float, default=1.2,
                         help="Fator de aceleração do vídeo (ex: 1.2 = 20%% mais rápido). Padrão: 1.2 (otimizado para retenção)")
+    parser.add_argument("--bg-speed", type=float, default=None,
+                        help="Fator de aceleração exclusivo do vídeo de fundo (padrão: igual ao --speed)")
 
     args = parser.parse_args()
 
@@ -538,8 +544,8 @@ if __name__ == "__main__":
         af_final = measure_loudnorm(clean_wav_path)
 
         # 3) Renderiza ambos usando o áudio limpo já pré-acelerado
-        render_horizontal(bg, clean_wav_path, ass_h_path, dur, final_h, speed=speed, audio_filter=af_final)
-        render_vertical(bg, clean_wav_path, ass_v_path, dur, final_v, speed=speed, audio_filter=af_final)
+        render_horizontal(bg, clean_wav_path, ass_h_path, dur, final_h, speed=speed, bg_speed=args.bg_speed, audio_filter=af_final)
+        render_vertical(bg, clean_wav_path, ass_v_path, dur, final_v, speed=speed, bg_speed=args.bg_speed, audio_filter=af_final)
     finally:
         if os.path.exists(clean_wav_path):
             os.remove(clean_wav_path)
