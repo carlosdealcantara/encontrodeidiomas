@@ -581,20 +581,21 @@ if (isset($_GET['msg'])) $msg = $_GET['msg'];
                     <?php foreach ($all_langs as $ml):
                         $mlAtivo = (int)$ml['ativo'] === 1;
                     ?>
-                    <form method="POST" style="display: flex; justify-content: space-between; align-items: center; background: rgba(15,23,42,0.6); padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
+                    <form method="POST" style="display: flex; justify-content: space-between; align-items: center; background: rgba(15,23,42,0.6); padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
                         <input type="hidden" name="toggle_mentoria_lang" value="1">
                         <input type="hidden" name="toggle_lang_id" value="<?= htmlspecialchars($ml['lang_id']) ?>">
                         <input type="hidden" name="new_ativo" value="<?= $mlAtivo ? '0' : '1' ?>">
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <span style="font-weight: 600; color: #fff;"><?= htmlspecialchars($ml['nome']) ?></span>
-                            <span style="font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: <?= $mlAtivo ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)' ?>; color: <?= $mlAtivo ? '#4ade80' : '#f87171' ?>;">
-                                <?= $mlAtivo ? 'Ativa' : 'Desativada' ?>
+                        <div style="display: flex; flex-direction: column; gap: 2px;">
+                            <span style="font-weight: 600; color: #fff; font-size: 0.98rem;"><?= htmlspecialchars($ml['nome']) ?></span>
+                            <span style="font-size: 0.78rem; color: <?= $mlAtivo ? '#4ade80' : '#94a3b8' ?>;">
+                                <?= $mlAtivo ? '● Ativa (rodando normalmente)' : '○ Desativada (pausada)' ?>
                             </span>
                         </div>
                         <button type="submit"
                                 onclick="return confirm('Tem certeza que deseja <?= $mlAtivo ? 'DESATIVAR' : 'ATIVAR' ?> a mentoria <?= htmlspecialchars($ml['nome']) ?>?')"
-                                style="padding: 6px 14px; border-radius: 8px; border: none; font-weight: 600; font-size: 0.82rem; cursor: pointer; background: <?= $mlAtivo ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)' ?>; color: <?= $mlAtivo ? '#f87171' : '#4ade80' ?>;">
-                            <?= $mlAtivo ? 'Desativar' : 'Ativar' ?>
+                                title="<?= $mlAtivo ? 'Clique para desativar' : 'Clique para ativar' ?>"
+                                style="position: relative; width: 48px; height: 26px; border-radius: 999px; border: none; cursor: pointer; transition: background 0.2s; padding: 0; background: <?= $mlAtivo ? '#22c55e' : '#334155' ?>; flex-shrink: 0;">
+                            <span style="position: absolute; top: 3px; left: <?= $mlAtivo ? '25px' : '3px' ?>; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.35); transition: left 0.2s;"></span>
                         </button>
                     </form>
                     <?php endforeach; ?>
