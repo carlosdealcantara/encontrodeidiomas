@@ -26,14 +26,30 @@ try {
 $active_tab = $_POST['tab'] ?? $_GET['tab'] ?? 'pagamentos';
 
 // --- MULTI-IDIOMA SETUP ---
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle_mentoria_lang'])) {
+    $toggleLang = trim($_POST['toggle_lang_id'] ?? '');
+    $newAtivo   = (int)($_POST['new_ativo'] ?? 0) === 1 ? 1 : 0;
+    if ($toggleLang !== '') {
+        try {
+            $stmtToggle = $conn->prepare("UPDATE mentoria_langs SET ativo = :ativo WHERE lang_id = :lang_id");
+            $stmtToggle->execute(['ativo' => $newAtivo, 'lang_id' => $toggleLang]);
+            header("Location: mentoria.php?lang=" . urlencode($newAtivo ? $toggleLang : 'en') . "&tab=" . urlencode($active_tab) . "&msg=" . urlencode($newAtivo ? "Mentoria ativada!" : "Mentoria desativada!"));
+            exit;
+        } catch (Exception $e) {
+            $error = "Erro ao alterar status da mentoria: " . $e->getMessage();
+        }
+    }
+}
+
+$all_langs = [];
 $available_langs = [];
 try {
-    $available_langs = $conn->query("SELECT lang_id, nome, bandeira FROM mentoria_langs WHERE ativo = 1 ORDER BY lang_id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $all_langs = $conn->query("SELECT lang_id, nome, bandeira, ativo FROM mentoria_langs ORDER BY lang_id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $available_langs = array_values(array_filter($all_langs, fn($l) => (int)$l['ativo'] === 1));
 } catch (Exception $e) {}
 if (empty($available_langs)) {
     $available_langs = [
-        ['lang_id' => 'en', 'nome' => 'Inglês', 'bandeira' => '🇺🇸'],
-        ['lang_id' => 'es', 'nome' => 'Espanhol', 'bandeira' => '🇪🇸']
+        ['lang_id' => 'en', 'nome' => 'Inglês', 'bandeira' => '🇺🇸', 'ativo' => 1]
     ];
 }
 $current_lang = $_POST['lang'] ?? $_GET['lang'] ?? 'en';
@@ -543,8 +559,49 @@ if (isset($_GET['msg'])) $msg = $_GET['msg'];
                         <span><?= htmlspecialchars($l['nome']) ?></span>
                     </a>
                 <?php endforeach; ?>
+                <?php if (!empty($all_langs)): ?>
+                <button type="button" onclick="document.getElementById('modalGerenciarMentorias').style.display='flex'"
+                        title="Ativar / Desativar Mentorias"
+                        style="background: rgba(255,255,255,0.06); color: var(--text-dim); border: 1px solid rgba(255,255,255,0.1); padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; display: flex; align-items: center; gap: 6px;">
+                    <i class="fas fa-power-off"></i>
+                </button>
+                <?php endif; ?>
             </div>
         </div>
+
+        <?php if (!empty($all_langs)): ?>
+        <div id="modalGerenciarMentorias" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; align-items: center; justify-content: center;">
+            <div style="background: var(--sidebar-bg); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 24px; width: 100%; max-width: 420px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <h3 style="margin: 0; font-size: 1.1rem; color: #fff;"><i class="fas fa-power-off" style="color: var(--accent-red); margin-right: 8px;"></i>Status das Mentorias</h3>
+                    <button type="button" onclick="document.getElementById('modalGerenciarMentorias').style.display='none'" style="background: none; border: none; color: var(--text-dim); font-size: 1.2rem; cursor: pointer;">&times;</button>
+                </div>
+                <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 16px;">Desativar uma mentoria oculta ela do painel e impede que os crons e o bot processem disparos para ela, mantendo todos os dados salvos.</p>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <?php foreach ($all_langs as $ml):
+                        $mlAtivo = (int)$ml['ativo'] === 1;
+                    ?>
+                    <form method="POST" style="display: flex; justify-content: space-between; align-items: center; background: rgba(15,23,42,0.6); padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
+                        <input type="hidden" name="toggle_mentoria_lang" value="1">
+                        <input type="hidden" name="toggle_lang_id" value="<?= htmlspecialchars($ml['lang_id']) ?>">
+                        <input type="hidden" name="new_ativo" value="<?= $mlAtivo ? '0' : '1' ?>">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span style="font-weight: 600; color: #fff;"><?= htmlspecialchars($ml['nome']) ?></span>
+                            <span style="font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: <?= $mlAtivo ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)' ?>; color: <?= $mlAtivo ? '#4ade80' : '#f87171' ?>;">
+                                <?= $mlAtivo ? 'Ativa' : 'Desativada' ?>
+                            </span>
+                        </div>
+                        <button type="submit"
+                                onclick="return confirm('Tem certeza que deseja <?= $mlAtivo ? 'DESATIVAR' : 'ATIVAR' ?> a mentoria <?= htmlspecialchars($ml['nome']) ?>?')"
+                                style="padding: 6px 14px; border-radius: 8px; border: none; font-weight: 600; font-size: 0.82rem; cursor: pointer; background: <?= $mlAtivo ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)' ?>; color: <?= $mlAtivo ? '#f87171' : '#4ade80' ?>;">
+                            <?= $mlAtivo ? 'Desativar' : 'Ativar' ?>
+                        </button>
+                    </form>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+        <?php endif; ?>
 
         <?php if ($msg): ?><div class="alert"><i class="fas fa-check-circle"></i> <?= htmlspecialchars($msg) ?></div><?php endif; ?>
         <?php if ($error): ?><div class="alert error"><i class="fas fa-exclamation-triangle"></i> <?= htmlspecialchars($error) ?></div><?php endif; ?>

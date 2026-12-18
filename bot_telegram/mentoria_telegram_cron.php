@@ -90,6 +90,7 @@ $stmtAlunos = $conn->query("
     SELECT * FROM mentoria_alunos 
     WHERE status_aluno = 'Ativo' 
     AND status_pagamento IN ('Pendente', 'Suspenso')
+    AND COALESCE(lang_id, 'en') IN (SELECT lang_id FROM mentoria_langs WHERE ativo = 1)
 ");
 $alunos = $stmtAlunos->fetchAll();
 

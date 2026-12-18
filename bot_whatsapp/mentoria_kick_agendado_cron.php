@@ -101,6 +101,12 @@ try {
     }
     echo "\n";
 
+    $activeLangs = ['en'];
+    try {
+        $resLangs = $conn->query("SELECT lang_id FROM mentoria_langs WHERE ativo = 1")->fetchAll(PDO::FETCH_COLUMN);
+        if (!empty($resLangs)) $activeLangs = $resLangs;
+    } catch (Exception $e) {}
+
     // ----------------------------------------------------------------
     // Processa cada aluno agendado
     // ----------------------------------------------------------------
@@ -108,6 +114,9 @@ try {
         $alunoId   = (int)$aluno['id'];
         $alunoNome = $aluno['nome'];
         $lang      = !empty($aluno['lang_id']) ? $aluno['lang_id'] : 'en';
+        if (!in_array($lang, $activeLangs)) {
+            continue;
+        }
         $logTipo   = 'kick_agendado_' . $lang;
 
         $telefone = preg_replace('/\D/', '', $aluno['telefone'] ?? '');

@@ -38,7 +38,7 @@ $agora = new DateTime();
 // Busca TODOS os horários do dia na agenda (sem filtro de hora).
 // O filtro de deadline ainda-não-expirado é feito por sessão individualmente,
 // permitindo que o catch-up horário recupere avisos que falharam mais cedo.
-$stmt = $conn->prepare("SELECT * FROM class_schedule WHERE day_of_week = ? AND is_active = 1 ORDER BY start_time ASC");
+$stmt = $conn->prepare("SELECT * FROM class_schedule WHERE day_of_week = ? AND is_active = 1 AND COALESCE(lang_id, 'en') IN (SELECT lang_id FROM mentoria_langs WHERE ativo = 1) ORDER BY start_time ASC");
 $stmt->execute([$diaSemana]);
 $schedules = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
