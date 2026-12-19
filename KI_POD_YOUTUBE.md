@@ -238,11 +238,12 @@ A IA escolhe **uma cor principal para o título** e **uma cor para a tarja** que
 
 O cenário da thumbnail deve ser composto a partir da locação real do vídeo de fundo do YouTube fornecido pelo usuário. A IA extrai o local, o ponto de interesse e a atmosfera do título/descrição desse vídeo e usa como base.
 
-**Regra do Elemento Hero (obrigatória):**
-Toda thumbnail deve ter um **elemento visual dominante e imediatamente reconhecível** do local ("hero element") posicionado no fundo, em profundidade — um monumento, uma avenida com perspectiva forte, uma ponte, um parque colorido, uma arquitetura icônica, árvores com cores vivas, etc. Esse elemento deve ser:
-- **Legível em 0,3 segundo** (a pessoa bate o olho e sabe onde é)
-- **Posicionado no fundo**, entre Carlos e o extremo oposto, sem cobrir o texto nem o rosto
-- **Mais nítido que o bokeh padrão** — o desfoque deve ser suave apenas nas bordas, mantendo o hero element com boa definição
+**Regra do Elemento Hero em Close-Up / Zoom In (OBRIGATÓRIA):**
+Toda thumbnail deve ter um **elemento visual dominante e imediatamente reconhecível** do local ("hero element") em **plano próximo / zoom in no centro da cena** (ocupando o espaço entre o texto e o Carlos) — e **NÃO** pequeno e distante no horizonte.
+- **PROIBIDO fundo distante/genérico:** Evite planos abertos com muito céu ou elementos minúsculos ao longe que fazem todas as capas parecerem iguais.
+- **Enquadramento com Zoom In:** Instrua o Gemini explicitamente a usar *"enquadramento fechado / zoom in no fundo, perspectiva de câmera próxima ao elemento principal, com mínimo de céu no topo"*.
+- **Legível em 0,2 segundo:** O elemento principal (ex.: os carros na pista em primeiro plano, a fachada de perto, o monumento preenchido no centro, o prato, o ônibus, etc.) deve aparecer **grande, nítido e detalhado** no vão central, sem ser coberto pelo texto nem pelo rosto.
+- **Equilíbrio de 3 zonas:** Texto compacto de um lado + **Hero Element grande e em zoom no centro** + Carlos do outro lado.
 
 **Color Grading Cinematográfico (obrigatório em todos os episódios):**
 O fundo deve ter tratamento de cor como um **cartaz de cinema ou capa de álbum**: saturação elevada, contraste HDR-like, luzes e sombras bem definidas. Não é uma foto de rua qualquer — é uma versão "enhanced" e estilizada do local, ainda realista mas visualmente poderosa. Instrua o Gemini explicitamente com as palavras: *"color grading cinematográfico com saturação elevada, cores vivas e contrastadas, estilo cartaz de filme"*.
@@ -298,8 +299,9 @@ Instrução de Pessoa (Imagem de referência enviada junto com este prompt):
 Cenário e Fundo (Baseado no local real do vídeo: [Local e ponto de interesse extraídos do vídeo]):
 - Fotografia realista e cinematográfica em 4K em [Local real do vídeo].
 - Color grading cinematográfico com saturação elevada, cores vivas e contrastadas, estilo cartaz de filme — não uma foto de rua qualquer, mas uma versão visualmente poderosa e estilizada do local.
-- Elemento hero (obrigatório): posicione em destaque no fundo, em profundidade, o elemento visual mais icônico e imediatamente reconhecível deste local — [descrever o hero element: ex. a Torre Eiffel ao fundo, a perspectiva da avenida convergindo ao horizonte, a fachada do museu, as árvores com cores de outono, etc.]. O hero element deve ser legível e com boa definição, sem bokeh excessivo sobre ele.
-- Profundidade de campo: desfoque suave apenas nas bordas extremas do fundo, mantendo o hero element com boa nitidez e Carlos bem integrado ao cenário.
+- Elemento hero em zoom in / close-up (obrigatório): faça um ENQUADRAMENTO FECHADO (zoom in) no cenário de fundo para que o elemento visual mais icônico e reconhecível do local ([descrever o hero element: ex. os carros coloridos da pista bem de perto em primeiro plano, a fachada monumental preenchida no centro, etc.]) apareça GRANDE, NÍTIDO e em DESTAQUE no espaço central entre a pessoa e o texto. Reduza o céu ao mínimo (evite planos abertos/wide-angle distantes onde tudo fica pequeno ao longe).
+- Composição em 3 zonas claras: texto compacto no lado [oposto ao Carlos], hero element grande e aproximado no centro, e a pessoa no lado [C].
+- Profundidade de campo: mantenha o hero element central com alta nitidez e detalhes visíveis, sem bokeh excessivo sobre ele.
 - Momento do dia e temperatura de luz: [Escolher conforme Variável B: ex. golden hour com tons laranja/dourado saturados / noite urbana com neon e reflexos / dia ensolarado com sombras nítidas].
 
 Textos Gráficos Integrados (Lado [ESQUERDO ou DIREITO — oposto ao Carlos], sem cobrir a pessoa):
