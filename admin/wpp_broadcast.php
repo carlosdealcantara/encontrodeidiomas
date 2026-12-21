@@ -103,6 +103,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['enfileirar'])) {
                     }
                 }
                 
+                // Reconecta ao MySQL pois o envio em lote via Baileys pode ultrapassar o wait_timeout
+                $conn = connectDB();
+
                 if ($sucessos > 0 && !$temErro) {
                     $stmt = $conn->prepare("INSERT INTO wpp_broadcast_queue (titulo, mensagem, filtro_categoria, filtro_language_id, total_grupos, enviados, status, iniciado_em, concluido_em) VALUES (?, ?, ?, ?, ?, ?, 'concluido', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
                     $stmt->execute([$titulo, $mensagem, $categoria, $language_id, $total_grupos, $sucessos]);
@@ -160,8 +163,12 @@ try {
 
 
 } catch (PDOException $e) {
-    // Se a tabela não existir, ignora (ou exibe aviso)
-    $error = "Erro ao carregar histórico: " . $e->getMessage() . " (Execute a migração primeiro se não tiver feito).";
+    $isMissingTable = ($e->getCode() === '42S02' || strpos($e->getMessage(), '1146') !== false);
+    if ($isMissingTable) {
+        $error = "Erro ao carregar histórico: " . $e->getMessage() . " (Execute a migração primeiro se não tiver feito).";
+    } else {
+        $error = "Erro ao carregar histórico: " . $e->getMessage();
+    }
 }
 ?>
 <!DOCTYPE html>

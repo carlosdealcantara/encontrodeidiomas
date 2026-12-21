@@ -121,9 +121,13 @@ function statusWhatsApp(): array {
 
 // === FUNÇÕES DA MENTORIA ===
 
-function getMentoriaConfig(string $langId = 'en'): array {
+function getMentoriaConfigResult(string $langId = 'en'): array {
     $endpoint = ($langId === 'en') ? '/mentoria-config' : '/mentoria-config?lang=' . urlencode($langId);
-    $res = sendBaileysRequest($endpoint, null, 'GET');
+    return sendBaileysRequest($endpoint, null, 'GET');
+}
+
+function getMentoriaConfig(string $langId = 'en'): array {
+    $res = getMentoriaConfigResult($langId);
     return $res['success'] ? ($res['data'] ?? []) : [];
 }
 

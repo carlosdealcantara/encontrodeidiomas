@@ -236,7 +236,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
     }
 }
 
-$config = getMentoriaConfig($current_lang);
+$configRes = getMentoriaConfigResult($current_lang);
+$configLoaded = (bool)($configRes['success'] ?? false);
+$configLoadError = $configRes['error'] ?? 'Erro desconhecido ao conectar com a API do Baileys.';
+$config = $configLoaded ? ($configRes['data'] ?? []) : [];
 $admin_jid = $config['admin_jid'] ?? '556192666148@s.whatsapp.net';
 $extra_admin_jids = $config['extra_admin_jids'] ?? [];
 $jid_our_classes  = $config['groups']['our_classes']['jid']   ?? '';
@@ -608,7 +611,23 @@ if (isset($_GET['msg'])) $msg = $_GET['msg'];
         <?php if ($error): ?><div class="alert error"><i class="fas fa-exclamation-triangle"></i> <?= htmlspecialchars($error) ?></div><?php endif; ?>
 
         <?php
-        // ⚠️ AVISO CRÍTICO: detectar grupos não configurados
+        // ⚠️ AVISO CRÍTICO: diferenciar falha de conexão com a API vs. grupos realmente não configurados
+        if (!$configLoaded): ?>
+        <div style="background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.5); border-radius: 12px; padding: 18px 22px; margin-bottom: 24px; display: flex; align-items: flex-start; gap: 14px;">
+            <i class="fas fa-plug" style="color: #f59e0b; font-size: 1.4rem; margin-top: 2px; flex-shrink: 0;"></i>
+            <div>
+                <strong style="color: #f59e0b; font-size: 1.05rem;">⚠️ Não foi possível carregar as configurações do bot Baileys</strong>
+                <p style="color: #fde68a; margin-top: 6px; font-size: 0.93rem;">
+                    A API do bot não respondeu (<?= htmlspecialchars($configLoadError) ?>).
+                    Isso <strong>não significa</strong> que os grupos foram apagados — o bot pode continuar funcionando normalmente.
+                    Evite clicar em <strong>Salvar Configurações</strong> até que a conexão seja restabelecida para não sobrescrever os dados com campos vazios.
+                </p>
+                <button onclick="window.location.reload()" style="margin-top: 10px; background: #f59e0b; color: #0f172a; border: none; padding: 8px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.9rem;">
+                    <i class="fas fa-sync-alt"></i> Tentar novamente
+                </button>
+            </div>
+        </div>
+        <?php else:
         $groupsConfigured = array_filter([
             $jid_the_lounge, $jid_desafio, $jid_our_classes,
             $jid_pronunciation, $jid_music, $jid_vocabulary, $jid_games, $jid_protocolo_1001
@@ -627,7 +646,7 @@ if (isset($_GET['msg'])) $msg = $_GET['msg'];
                 </button>
             </div>
         </div>
-        <?php endif; ?>
+        <?php endif; endif; ?>
 
         <div class="main-tabs-nav">
             <button class="main-tab-btn <?= $active_tab == 'pagamentos' ? 'active' : '' ?>" onclick="switchMainTab('pagamentos')"><i class="fas fa-users"></i> Alunos</button>
