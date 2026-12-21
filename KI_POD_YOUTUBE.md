@@ -1,5 +1,11 @@
 # KI: Pipeline de Conversão Pod (Áudio) para Vídeo do YouTube
 
+> [!IMPORTANT]
+> **⚠️ LEITURA OBRIGATÓRIA COMPLETA — ESTE ARQUIVO TEM 318+ LINHAS**
+> A IA **DEVE** garantir que leu 100% deste arquivo antes de iniciar qualquer entrega.
+> A ferramenta de leitura retorna no máximo 200 linhas por chamada. Se a resposta exibir `Showing lines 1-200 of X`, é **obrigatório** fazer uma segunda leitura a partir da linha 200 até o fim antes de prosseguir.
+> **Nunca entregar títulos, descrição ou prompt de thumbnail sem ter lido a seção completa da Seção C (Thumbnail) — que começa na linha 184 e vai até o final do arquivo.**
+
 Esta base de conhecimento documenta o pipeline completo de reaproveitamento de áudios do Pod (Pill of the Day) para o canal do YouTube e redes verticais (Reels / Shorts / TikTok) do professor Carlos de Alcântara.
 
 ---
@@ -37,7 +43,7 @@ python scripts/gerar_video_pod.py --pod <NUMERO> --url "<URL_YOUTUBE_CREATIVE_CO
 
 ### O que o script faz sozinho (DOIS vídeos por episódio):
 1. **Duração:** Mede o tempo exato do áudio via FFprobe e calcula o corte final correto com base no fator de aceleração (`target_duration = audio_duration / speed`). O vídeo NUNCA fica com sobras mudas no final.
-2. **Transcrição Offline Robusta (Zero custo de API e Zero Downloads):** Usa exclusivamente o modelo Faster-Whisper **`large-v3-turbo`** local fixo (`device=cpu`, `compute_type=int8`, `cpu_threads=2`, `beam_size=1`, `local_files_only=True`) com auto-detect bilíngue de alta precisão (inglês/português), `condition_on_previous_text=False`, `vad_filter=True` e `no_speech_threshold=0.6`. É proibido tentar baixar modelos extras ou utilizar fallbacks pesados que causem estouro de memória (`mkl_malloc`) ou lotem o disco SSD. O modelo `large-v3-turbo` já reside permanente no cache local do Windows e processa de imediato em poucos segundos.
+2. **Transcrição Offline Robusta (Zero custo de API e Zero Downloads):** Usa o modelo Faster-Whisper **`large-v3-turbo`** local (`device=cpu`, `compute_type=int8`, `cpu_threads=2`, `beam_size=1`, `local_files_only=True`) com `CT2_USE_MKL=0` definido **antes** da importação do `faster_whisper` (forçando o backend oneDNN/DNNL e reduzindo o pico de memória virtual de ~4,2 GB para ~2,2 GB), auto-detect bilíngue de alta precisão (inglês/português), `condition_on_previous_text=False`, `vad_filter=True` e `no_speech_threshold=0.6`. Sob pressão extrema de memória virtual, faz fallback local automático para **`small`** (`local_files_only=True`, ~1,04 GB de pico) liberando o modelo anterior da RAM antes de carregar o próximo — sem baixar modelos da internet.
 3. **Dois arquivos ASS gerados:**
    - `subtitles_pod<N>_h.ass` → horizontal 16:9 (PlayRes 1920x1080, branding top-left `Alignment=7`, legendas centro-tela `Alignment=5`)
    - `subtitles_pod<N>_v.ass` → vertical 9:16 (PlayRes 1080x1920, branding top-center `Alignment=8`, legendas centro-tela `Alignment=5`)
@@ -52,11 +58,12 @@ python scripts/gerar_video_pod.py --pod <NUMERO> --url "<URL_YOUTUBE_CREATIVE_CO
    - **Renderização Otimizada (CRF 24 + Preset veryfast):** Usa `libx264` com `-crf 24`, `-preset veryfast` e `-x264-params threads=4:rc-lookahead=10` tanto para o horizontal quanto para o vertical. Isso reduz o tamanho final em ~70% sem perda perceptível de qualidade (Full HD 1080p nativo cristalino e áudio intacto a 128k), garantindo que mesmo episódios longos (>20 min) fiquem bem abaixo de 800 MB, compatíveis com os limites do Telegram e rápidos para upload.
    - O parâmetro `-t` do FFmpeg é ajustado para a duração final acelerada (`dur / speed`) para cortar no segundo exato onde termina o áudio.
 8. **Download do Vídeo de Fundo (1080p Nativo):** Baixa o vídeo do YouTube em até 1080p nativo via `yt-dlp` mesclando streams de vídeo (MP4/AV1/VP9) e áudio com `--merge-output-format mp4`. **Atenção:** NUNCA usar `--extractor-args youtube:player_client=android` ou `ios`, pois o YouTube ativa o experimento restritivo SABR nesses clientes móveis, bloqueando streams DASH e forçando fallback para o formato 18 (360p embaçado). O cliente padrão (visionOS/web) baixa os fluxos 1080p cristalinos sem bloqueio.
-9. **Tratamento Acústico Anti-Engasgo e Anti-Chiado (Dois Passes):**
-   - **Reconstrução Acústica (`adeclip=threshold=95`):** Reconstrói matematicamente por interpolação de spline a crista das ondas achatadas/clipadas pelo microfone do WhatsApp (quando a voz sobe e passa de 0 dBFS), eliminando as ondas quadradas que geram estalos e chiados de rádio no acelerador.
-   - **Headroom de Proteção (`volume=-1.5dB`):** Margem de segurança pré-equalização.
-   - **Filtros de Frequência:** `highpass=f=80` (corta sub-graves de vento/puffs) e `lowpass=f=12000` (corta ruído estático de rádio/hiss).
-   - **Normalização Linear em 2 Passes:** O script faz uma pré-medição dos parâmetros reais (`measured_I`, `measured_TP`, `measured_LRA`, `measured_thresh`) e injeta no segundo passe com `loudnorm=...:linear=true`. Isso elimina o modo `Dynamic` do single-pass, impedindo que transientes de silêncio para voz alta sofram superganho errático.
+9. **Tratamento Acústico Anti-Engasgo e Anti-Chiado (`libopus` + Linear Garantido):**
+   - **CAUSA-RAIZ RESOLVIDA (`-c:a libopus` obrigatório):** Os áudios `.ogg` salvos pelo WhatsApp (`baileys-server`) já chegam **100% limpos** ao disco, usando pacotes Opus com DTX (silêncio nas pausas) e 120 ms multi-frame. O decodificador `opus` nativo embutido do FFmpeg tem um bug de estado ao retomar pacotes DTX do WhatsApp — ele *inventava* os estalos, picos `> 1.6` e frames repetidos. Por isso, **é obrigatório forçar `-c:a libopus`** antes de `-i` para áudios Opus tanto na preparação de áudio quanto na pré-decodificação para transcrição.
+   - **Rede de Proteção (`destutter_pcm` + `adeclip=threshold=10`):** Mantidos como proteção caso alguma gravação futura venha com clipping ou falha de hardware Bluetooth (calibrado para 0 falsos positivos sobre áudio limpo do `libopus`). **NÃO** usar `adeclick=threshold=2` nem `acompressor` agressivo antes do limiter.
+   - **Filtros de Frequência (`highpass=f=85`, `lowpass=f=12000`):** Corta puffs sub-graves e ruído estático antes da aceleração (`atempo`).
+   - **Limiter Suave Pós-Aceleração (`alimiter=limit=0.50:attack=5:release=80` após `atempo`):** Contém picos do WSOLA em `-6.02 dBFS` sem comprimir a voz, garantindo headroom para o `loudnorm` operar **de verdade** em modo `linear=true`.
+   - **Trava Anti-Dynamic no `loudnorm` + Saída `48 kHz`:** Calcula matematicamente `projected_tp = measured_TP + (-16 - measured_I)` antes do Passo 2. Se couber em `<= -1.55 dBTP`, usa `loudnorm=...:linear=true`; caso contrário, aplica ganho estático fixo + `alimiter=limit=0.84` (nunca deixa o `loudnorm` regredir silenciosamente para o modo `dynamic`). Ao final, aplica `aresample=48000` para impedir exportação AAC em `96000 Hz`.
 10. **Renderização FFmpeg — dois outputs (Padrão de Nomenclatura):**
    - **Horizontal 16:9** → `~/Downloads/pod<N>.mp4` (YouTube)
    - **Vertical 9:16** → `~/Downloads/pod<N>v.mp4` (Reels / Shorts / TikTok)
@@ -231,11 +238,12 @@ A IA escolhe **uma cor principal para o título** e **uma cor para a tarja** que
 
 O cenário da thumbnail deve ser composto a partir da locação real do vídeo de fundo do YouTube fornecido pelo usuário. A IA extrai o local, o ponto de interesse e a atmosfera do título/descrição desse vídeo e usa como base.
 
-**Regra do Elemento Hero (obrigatória):**
-Toda thumbnail deve ter um **elemento visual dominante e imediatamente reconhecível** do local ("hero element") posicionado no fundo, em profundidade — um monumento, uma avenida com perspectiva forte, uma ponte, um parque colorido, uma arquitetura icônica, árvores com cores vivas, etc. Esse elemento deve ser:
-- **Legível em 0,3 segundo** (a pessoa bate o olho e sabe onde é)
-- **Posicionado no fundo**, entre Carlos e o extremo oposto, sem cobrir o texto nem o rosto
-- **Mais nítido que o bokeh padrão** — o desfoque deve ser suave apenas nas bordas, mantendo o hero element com boa definição
+**Regra do Elemento Hero em Close-Up / Zoom In (OBRIGATÓRIA):**
+Toda thumbnail deve ter um **elemento visual dominante e imediatamente reconhecível** do local ("hero element") em **plano próximo / zoom in no centro da cena** (ocupando o espaço entre o texto e o Carlos) — e **NÃO** pequeno e distante no horizonte.
+- **PROIBIDO fundo distante/genérico:** Evite planos abertos com muito céu ou elementos minúsculos ao longe que fazem todas as capas parecerem iguais.
+- **Enquadramento com Zoom In:** Instrua o Gemini explicitamente a usar *"enquadramento fechado / zoom in no fundo, perspectiva de câmera próxima ao elemento principal, com mínimo de céu no topo"*.
+- **Legível em 0,2 segundo:** O elemento principal (ex.: os carros na pista em primeiro plano, a fachada de perto, o monumento preenchido no centro, o prato, o ônibus, etc.) deve aparecer **grande, nítido e detalhado** no vão central, sem ser coberto pelo texto nem pelo rosto.
+- **Equilíbrio de 3 zonas:** Texto compacto de um lado + **Hero Element grande e em zoom no centro** + Carlos do outro lado.
 
 **Color Grading Cinematográfico (obrigatório em todos os episódios):**
 O fundo deve ter tratamento de cor como um **cartaz de cinema ou capa de álbum**: saturação elevada, contraste HDR-like, luzes e sombras bem definidas. Não é uma foto de rua qualquer — é uma versão "enhanced" e estilizada do local, ainda realista mas visualmente poderosa. Instrua o Gemini explicitamente com as palavras: *"color grading cinematográfico com saturação elevada, cores vivas e contrastadas, estilo cartaz de filme"*.
@@ -291,8 +299,9 @@ Instrução de Pessoa (Imagem de referência enviada junto com este prompt):
 Cenário e Fundo (Baseado no local real do vídeo: [Local e ponto de interesse extraídos do vídeo]):
 - Fotografia realista e cinematográfica em 4K em [Local real do vídeo].
 - Color grading cinematográfico com saturação elevada, cores vivas e contrastadas, estilo cartaz de filme — não uma foto de rua qualquer, mas uma versão visualmente poderosa e estilizada do local.
-- Elemento hero (obrigatório): posicione em destaque no fundo, em profundidade, o elemento visual mais icônico e imediatamente reconhecível deste local — [descrever o hero element: ex. a Torre Eiffel ao fundo, a perspectiva da avenida convergindo ao horizonte, a fachada do museu, as árvores com cores de outono, etc.]. O hero element deve ser legível e com boa definição, sem bokeh excessivo sobre ele.
-- Profundidade de campo: desfoque suave apenas nas bordas extremas do fundo, mantendo o hero element com boa nitidez e Carlos bem integrado ao cenário.
+- Elemento hero em zoom in / close-up (obrigatório): faça um ENQUADRAMENTO FECHADO (zoom in) no cenário de fundo para que o elemento visual mais icônico e reconhecível do local ([descrever o hero element: ex. os carros coloridos da pista bem de perto em primeiro plano, a fachada monumental preenchida no centro, etc.]) apareça GRANDE, NÍTIDO e em DESTAQUE no espaço central entre a pessoa e o texto. Reduza o céu ao mínimo (evite planos abertos/wide-angle distantes onde tudo fica pequeno ao longe).
+- Composição em 3 zonas claras: texto compacto no lado [oposto ao Carlos], hero element grande e aproximado no centro, e a pessoa no lado [C].
+- Profundidade de campo: mantenha o hero element central com alta nitidez e detalhes visíveis, sem bokeh excessivo sobre ele.
 - Momento do dia e temperatura de luz: [Escolher conforme Variável B: ex. golden hour com tons laranja/dourado saturados / noite urbana com neon e reflexos / dia ensolarado com sombras nítidas].
 
 Textos Gráficos Integrados (Lado [ESQUERDO ou DIREITO — oposto ao Carlos], sem cobrir a pessoa):

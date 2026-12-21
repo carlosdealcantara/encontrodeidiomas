@@ -1,4 +1,4 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, makeCacheableSignalKeyStore, PHONENUMBER_MCC } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, Browsers, makeCacheableSignalKeyStore, PHONENUMBER_MCC } = require('@whiskeysockets/baileys');
 const express = require('express');
 const pino = require('pino');
 const qrcode = require('qrcode-terminal');
@@ -96,7 +96,7 @@ function cleanStaleAuthFiles(authDirectory, maxAgeDays = 14) {
 
 // Agenda limpeza automática diária (a cada 24 horas)
 setInterval(() => {
-    cleanStaleAuthFiles(path.join(dataDir, 'auth_info_baileys'), 2);
+    cleanStaleAuthFiles(path.join(dataDir, 'auth_info_baileys'), 7);
 }, 24 * 60 * 60 * 1000);
 
 function isDedupKeyPresent(key) {
@@ -468,9 +468,14 @@ function setJobStatus(jobId, status) {
 // Connect to WhatsApp
 async function connectToWhatsApp() {
     // Executa autolimpeza de pre-keys e sessões mortas (>14 dias) na inicialização
-    cleanStaleAuthFiles(path.join(dataDir, 'auth_info_baileys'), 2);
+    cleanStaleAuthFiles(path.join(dataDir, 'auth_info_baileys'), 7);
     const { state, saveCreds } = await useMultiFileAuthState(path.join(dataDir, 'auth_info_baileys'));
-    const { version, isLatest } = await fetchLatestBaileysVersion();
+    let versionInfo = await fetchLatestWaWebVersion({});
+    if (!versionInfo?.isLatest || versionInfo?.error || !Array.isArray(versionInfo?.version)) {
+        console.warn('[WA-VERSION] fetchLatestWaWebVersion falhou, usando fallback fetchLatestBaileysVersion:', versionInfo?.error?.message || 'unknown');
+        versionInfo = await fetchLatestBaileysVersion();
+    }
+    const { version, isLatest } = versionInfo;
     console.log(`Using WA v${version.join('.')}, isLatest: ${isLatest}`);
 
     sock = makeWASocket({

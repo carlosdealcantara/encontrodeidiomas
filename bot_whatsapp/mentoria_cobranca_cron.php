@@ -72,6 +72,12 @@ foreach($mensagensAtivas as $m) {
     $mensagensMap[$lang][$m['dias_antes']] = $m;
 }
 
+$activeLangs = ['en'];
+try {
+    $resLangs = $conn->query("SELECT lang_id FROM mentoria_langs WHERE ativo = 1")->fetchAll(PDO::FETCH_COLUMN);
+    if (!empty($resLangs)) $activeLangs = $resLangs;
+} catch (Exception $e) {}
+
 $stmtAlunos = $conn->query("
     SELECT * FROM mentoria_alunos 
     WHERE (
@@ -89,6 +95,10 @@ $dataDisparo = $hoje->format('Y-m-d');
 $sucessos = 0;
 
 foreach ($alunos as $aluno) {
+    $alunoLang = !empty($aluno['lang_id']) ? $aluno['lang_id'] : 'en';
+    if (!in_array($alunoLang, $activeLangs)) {
+        continue;
+    }
     // Dependentes financeiros não recebem cobrança direta.
     // Quem cobra é o responsavel financeiro (titular).
     if (!empty($aluno['responsavel_financeiro_id'])) {

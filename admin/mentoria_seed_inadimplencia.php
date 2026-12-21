@@ -36,7 +36,7 @@ $novosTemplates = [
         'lang_id'    => 'en',
         'cenario'    => 'Última Chamada de Regularização (+5 dias de atraso)',
         'dias_antes' => -5,
-        'texto'      => "Olá, {nome}! Esta é a nossa última chamada referente à sua vaga na mentoria de {idioma}.\n\nPara reativar suas aulas mantendo a condição especial de *{valor_antigo}/mês*, o valor da taxa de regularização hoje é de *{multa_total}* ({dias_atraso} dias de atraso).\n\nOu, se preferir, você pode reativar pela *Opção 1* de reajuste (*{valor_reajustado}/mês*) sem taxa adicional hoje.\n\nCaso decida dar uma pausa nos estudos neste momento, você continuará como membro da nossa comunidade nos grupos abertos. Se desejar retornar, me dê um retorno por aqui até o final do dia!"
+        'texto'      => "Olá, {nome}! Esta é a nossa última chamada referente à sua vaga na mentoria de {idioma}.\n\nPara reativar suas aulas mantendo a sua mensalidade de *{valor_antigo}/mês*, o valor da taxa de regularização hoje é de *{multa_total}* ({dias_atraso} dias de atraso).\n\nOu, se preferir, você pode reativar pela *Opção 1* de reajuste (*{valor_reajustado}/mês*) sem taxa adicional hoje.\n\nCaso decida dar uma pausa nos estudos neste momento, você continuará como membro da nossa comunidade nos grupos abertos. Se desejar retornar, me dê um retorno por aqui até o final do dia!"
     ],
 
     // --- ESPANHOL ('es') ---
@@ -56,7 +56,7 @@ $novosTemplates = [
         'lang_id'    => 'es',
         'cenario'    => 'Última Chamada de Regularização (+5 dias de atraso)',
         'dias_antes' => -5,
-        'texto'      => "Olá, {nome}! Esta é a nossa última chamada referente à sua vaga na mentoria de {idioma}.\n\nPara reativar suas aulas mantendo a condição especial de *{valor_antigo}/mês*, o valor da taxa de regularização hoje é de *{multa_total}* ({dias_atraso} dias de atraso).\n\nOu, se preferir, você pode reativar pela *Opção 1* de reajuste (*{valor_reajustado}/mês*) sem taxa adicional hoje.\n\nCaso decida dar uma pausa nos estudos neste momento, você continuará como membro da nossa comunidade nos grupos abertos. Se desejar retornar, me dê um retorno por aqui até o final do dia!"
+        'texto'      => "Olá, {nome}! Esta é a nossa última chamada referente à sua vaga na mentoria de {idioma}.\n\nPara reativar suas aulas mantendo a sua mensalidade de *{valor_antigo}/mês*, o valor da taxa de regularização hoje é de *{multa_total}* ({dias_atraso} dias de atraso).\n\nOu, se preferir, você pode reativar pela *Opção 1* de reajuste (*{valor_reajustado}/mês*) sem taxa adicional hoje.\n\nCaso decida dar uma pausa nos estudos neste momento, você continuará como membro da nossa comunidade nos grupos abertos. Se desejar retornar, me dê um retorno por aqui até o final do dia!"
     ],
 ];
 
@@ -78,3 +78,26 @@ foreach ($novosTemplates as $tpl) {
 }
 
 echo "<br><h3>Todos os templates foram sincronizados com sucesso no banco de dados!</h3>";
+
+echo "<hr><h3>Rodapés PIX atuais no banco:</h3>";
+if (isset($_GET['fix_pix']) && $_GET['fix_pix'] == '1') {
+    $pixFormatado = "🔑 Chave PIX (CPF) para renovação:\n01811018157\nFavorecido: Carlos Alberto de Alcântara Júnior";
+    updateSetting('mentoria_pix_footer', $pixFormatado);
+    echo "<p>✅ <b>mentoria_pix_footer</b> atualizado com quebras de linha!</p>";
+}
+foreach (['mentoria_pix_footer', 'mentoria_pix_footer_es'] as $pixKey) {
+    $val = getSetting($pixKey, '(não definido)');
+    echo "<h4>{$pixKey}:</h4><pre>" . htmlspecialchars($val) . "</pre>";
+}
+
+if (isset($_GET['diag_dependente']) && $_GET['diag_dependente'] == '1') {
+    echo "<hr><h3>Diagnóstico Elder / Ana Beatriz:</h3>";
+    $stmt = $conn->query("SELECT id, nome, telefone, status_aluno, status_pagamento, proximo_vencimento, responsavel_financeiro_id FROM mentoria_alunos WHERE nome LIKE '%Elder%' OR nome LIKE '%Ana Beatriz%'");
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    echo "<pre>" . htmlspecialchars(print_r($rows, true)) . "</pre>";
+    if ($rows) {
+        $ids = implode(',', array_map('intval', array_column($rows, 'id')));
+        $stmtLogs = $conn->query("SELECT l.id, l.aluno_id, l.mensagem_id, l.data_disparo, m.cenario, m.dias_antes FROM mentoria_logs l LEFT JOIN mentoria_mensagens m ON m.id = l.mensagem_id WHERE l.aluno_id IN ($ids) ORDER BY l.id DESC LIMIT 20");
+        echo "<h4>Últimos logs (mentoria_logs):</h4><pre>" . htmlspecialchars(print_r($stmtLogs->fetchAll(PDO::FETCH_ASSOC), true)) . "</pre>";
+    }
+}

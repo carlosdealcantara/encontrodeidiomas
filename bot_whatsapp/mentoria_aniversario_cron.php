@@ -44,6 +44,7 @@ $stmt = $conn->query("
     AND data_nascimento IS NOT NULL 
     AND DAY(data_nascimento) = DAY(CURRENT_DATE) 
     AND MONTH(data_nascimento) = MONTH(CURRENT_DATE)
+    AND COALESCE(lang_id, 'en') IN (SELECT lang_id FROM mentoria_langs WHERE ativo = 1)
 ");
 $aniversariantes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 

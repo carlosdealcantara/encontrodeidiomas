@@ -3,7 +3,7 @@ session_start();
 require_once '../config.php';
 
 $conn = connectDB();
-$senha_correta = getSetting('hosts_app_password', 'meetup2026');
+$senha_correta = getSetting('hosts_app_password', '@honra27');
 $semana_atual = date('o-\WW'); // Ex: "2026-W24" — reseta automaticamente toda segunda
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password'])) {

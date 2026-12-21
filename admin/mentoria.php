@@ -26,14 +26,30 @@ try {
 $active_tab = $_POST['tab'] ?? $_GET['tab'] ?? 'pagamentos';
 
 // --- MULTI-IDIOMA SETUP ---
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle_mentoria_lang'])) {
+    $toggleLang = trim($_POST['toggle_lang_id'] ?? '');
+    $newAtivo   = (int)($_POST['new_ativo'] ?? 0) === 1 ? 1 : 0;
+    if ($toggleLang !== '') {
+        try {
+            $stmtToggle = $conn->prepare("UPDATE mentoria_langs SET ativo = :ativo WHERE lang_id = :lang_id");
+            $stmtToggle->execute(['ativo' => $newAtivo, 'lang_id' => $toggleLang]);
+            header("Location: mentoria.php?lang=" . urlencode($newAtivo ? $toggleLang : 'en') . "&tab=" . urlencode($active_tab) . "&msg=" . urlencode($newAtivo ? "Mentoria ativada!" : "Mentoria desativada!"));
+            exit;
+        } catch (Exception $e) {
+            $error = "Erro ao alterar status da mentoria: " . $e->getMessage();
+        }
+    }
+}
+
+$all_langs = [];
 $available_langs = [];
 try {
-    $available_langs = $conn->query("SELECT lang_id, nome, bandeira FROM mentoria_langs WHERE ativo = 1 ORDER BY lang_id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $all_langs = $conn->query("SELECT lang_id, nome, bandeira, ativo FROM mentoria_langs ORDER BY lang_id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $available_langs = array_values(array_filter($all_langs, fn($l) => (int)$l['ativo'] === 1));
 } catch (Exception $e) {}
 if (empty($available_langs)) {
     $available_langs = [
-        ['lang_id' => 'en', 'nome' => 'Inglês', 'bandeira' => '🇺🇸'],
-        ['lang_id' => 'es', 'nome' => 'Espanhol', 'bandeira' => '🇪🇸']
+        ['lang_id' => 'en', 'nome' => 'Inglês', 'bandeira' => '🇺🇸', 'ativo' => 1]
     ];
 }
 $current_lang = $_POST['lang'] ?? $_GET['lang'] ?? 'en';
@@ -220,7 +236,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
     }
 }
 
-$config = getMentoriaConfig($current_lang);
+$configRes = getMentoriaConfigResult($current_lang);
+$configLoaded = (bool)($configRes['success'] ?? false);
+$configLoadError = $configRes['error'] ?? 'Erro desconhecido ao conectar com a API do Baileys.';
+$config = $configLoaded ? ($configRes['data'] ?? []) : [];
 $admin_jid = $config['admin_jid'] ?? '556192666148@s.whatsapp.net';
 $extra_admin_jids = $config['extra_admin_jids'] ?? [];
 $jid_our_classes  = $config['groups']['our_classes']['jid']   ?? '';
@@ -543,14 +562,72 @@ if (isset($_GET['msg'])) $msg = $_GET['msg'];
                         <span><?= htmlspecialchars($l['nome']) ?></span>
                     </a>
                 <?php endforeach; ?>
+                <?php if (!empty($all_langs)): ?>
+                <button type="button" onclick="document.getElementById('modalGerenciarMentorias').style.display='flex'"
+                        title="Ativar / Desativar Mentorias"
+                        style="background: rgba(255,255,255,0.06); color: var(--text-dim); border: 1px solid rgba(255,255,255,0.1); padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; display: flex; align-items: center; gap: 6px;">
+                    <i class="fas fa-power-off"></i>
+                </button>
+                <?php endif; ?>
             </div>
         </div>
+
+        <?php if (!empty($all_langs)): ?>
+        <div id="modalGerenciarMentorias" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; align-items: center; justify-content: center;">
+            <div style="background: var(--sidebar-bg); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 24px; width: 100%; max-width: 420px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <h3 style="margin: 0; font-size: 1.1rem; color: #fff;"><i class="fas fa-power-off" style="color: var(--accent-red); margin-right: 8px;"></i>Status das Mentorias</h3>
+                    <button type="button" onclick="document.getElementById('modalGerenciarMentorias').style.display='none'" style="background: none; border: none; color: var(--text-dim); font-size: 1.2rem; cursor: pointer;">&times;</button>
+                </div>
+                <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 16px;">Desativar uma mentoria oculta ela do painel e impede que os crons e o bot processem disparos para ela, mantendo todos os dados salvos.</p>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <?php foreach ($all_langs as $ml):
+                        $mlAtivo = (int)$ml['ativo'] === 1;
+                    ?>
+                    <form method="POST" style="display: flex; justify-content: space-between; align-items: center; background: rgba(15,23,42,0.6); padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
+                        <input type="hidden" name="toggle_mentoria_lang" value="1">
+                        <input type="hidden" name="toggle_lang_id" value="<?= htmlspecialchars($ml['lang_id']) ?>">
+                        <input type="hidden" name="new_ativo" value="<?= $mlAtivo ? '0' : '1' ?>">
+                        <div style="display: flex; flex-direction: column; gap: 2px;">
+                            <span style="font-weight: 600; color: #fff; font-size: 0.98rem;"><?= htmlspecialchars($ml['nome']) ?></span>
+                            <span style="font-size: 0.78rem; color: <?= $mlAtivo ? '#4ade80' : '#94a3b8' ?>;">
+                                <?= $mlAtivo ? '● Ativa (rodando normalmente)' : '○ Desativada (pausada)' ?>
+                            </span>
+                        </div>
+                        <button type="submit"
+                                onclick="return confirm('Tem certeza que deseja <?= $mlAtivo ? 'DESATIVAR' : 'ATIVAR' ?> a mentoria <?= htmlspecialchars($ml['nome']) ?>?')"
+                                title="<?= $mlAtivo ? 'Clique para desativar' : 'Clique para ativar' ?>"
+                                style="position: relative; width: 48px; height: 26px; border-radius: 999px; border: none; cursor: pointer; transition: background 0.2s; padding: 0; background: <?= $mlAtivo ? '#22c55e' : '#334155' ?>; flex-shrink: 0;">
+                            <span style="position: absolute; top: 3px; left: <?= $mlAtivo ? '25px' : '3px' ?>; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.35); transition: left 0.2s;"></span>
+                        </button>
+                    </form>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+        <?php endif; ?>
 
         <?php if ($msg): ?><div class="alert"><i class="fas fa-check-circle"></i> <?= htmlspecialchars($msg) ?></div><?php endif; ?>
         <?php if ($error): ?><div class="alert error"><i class="fas fa-exclamation-triangle"></i> <?= htmlspecialchars($error) ?></div><?php endif; ?>
 
         <?php
-        // ⚠️ AVISO CRÍTICO: detectar grupos não configurados
+        // ⚠️ AVISO CRÍTICO: diferenciar falha de conexão com a API vs. grupos realmente não configurados
+        if (!$configLoaded): ?>
+        <div style="background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.5); border-radius: 12px; padding: 18px 22px; margin-bottom: 24px; display: flex; align-items: flex-start; gap: 14px;">
+            <i class="fas fa-plug" style="color: #f59e0b; font-size: 1.4rem; margin-top: 2px; flex-shrink: 0;"></i>
+            <div>
+                <strong style="color: #f59e0b; font-size: 1.05rem;">⚠️ Não foi possível carregar as configurações do bot Baileys</strong>
+                <p style="color: #fde68a; margin-top: 6px; font-size: 0.93rem;">
+                    A API do bot não respondeu (<?= htmlspecialchars($configLoadError) ?>).
+                    Isso <strong>não significa</strong> que os grupos foram apagados — o bot pode continuar funcionando normalmente.
+                    Evite clicar em <strong>Salvar Configurações</strong> até que a conexão seja restabelecida para não sobrescrever os dados com campos vazios.
+                </p>
+                <button onclick="window.location.reload()" style="margin-top: 10px; background: #f59e0b; color: #0f172a; border: none; padding: 8px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.9rem;">
+                    <i class="fas fa-sync-alt"></i> Tentar novamente
+                </button>
+            </div>
+        </div>
+        <?php else:
         $groupsConfigured = array_filter([
             $jid_the_lounge, $jid_desafio, $jid_our_classes,
             $jid_pronunciation, $jid_music, $jid_vocabulary, $jid_games, $jid_protocolo_1001
@@ -569,7 +646,7 @@ if (isset($_GET['msg'])) $msg = $_GET['msg'];
                 </button>
             </div>
         </div>
-        <?php endif; ?>
+        <?php endif; endif; ?>
 
         <div class="main-tabs-nav">
             <button class="main-tab-btn <?= $active_tab == 'pagamentos' ? 'active' : '' ?>" onclick="switchMainTab('pagamentos')"><i class="fas fa-users"></i> Alunos</button>
