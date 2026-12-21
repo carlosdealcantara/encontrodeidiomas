@@ -38,9 +38,16 @@ $agora = new DateTime();
 // Busca TODOS os horários do dia na agenda (sem filtro de hora).
 // O filtro de deadline ainda-não-expirado é feito por sessão individualmente,
 // permitindo que o catch-up horário recupere avisos que falharam mais cedo.
-$stmt = $conn->prepare("SELECT * FROM class_schedule WHERE day_of_week = ? AND is_active = 1 AND COALESCE(lang_id, 'en') IN (SELECT lang_id FROM mentoria_langs WHERE ativo = 1) ORDER BY start_time ASC");
-$stmt->execute([$diaSemana]);
-$schedules = $stmt->fetchAll(PDO::FETCH_ASSOC);
+try {
+    $stmt = $conn->prepare("SELECT * FROM class_schedule WHERE day_of_week = ? AND is_active = 1 AND COALESCE(lang_id, 'en') IN (SELECT lang_id FROM mentoria_langs WHERE ativo = 1) ORDER BY start_time ASC");
+    $stmt->execute([$diaSemana]);
+    $schedules = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    echo "⚠️ Aviso SQL (usando fallback sem filtro mentoria_langs): " . $e->getMessage() . "\n\n";
+    $stmt = $conn->prepare("SELECT * FROM class_schedule WHERE day_of_week = ? AND is_active = 1 ORDER BY start_time ASC");
+    $stmt->execute([$diaSemana]);
+    $schedules = $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
 
 if (empty($schedules)) {
     die("ℹ️ Nenhum encontro agendado para hoje (dia da semana: $diaSemana). Nenhuma mensagem enviada.");
