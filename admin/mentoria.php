@@ -178,6 +178,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
         'admin_jid' => trim($_POST['admin_jid']),
         'extra_admin_jids' => array_values(array_unique($parsedExtraAdmins)),
         'daily_ranking_send_enabled' => isset($_POST['daily_ranking_send_enabled']),
+        'weekly_ranking_send_enabled' => isset($_POST['weekly_ranking_send_enabled']),
+        'monthly_ranking_send_enabled' => isset($_POST['monthly_ranking_send_enabled']),
+        'yearly_ranking_send_enabled' => isset($_POST['yearly_ranking_send_enabled']),
         'groups' => [
             'our_classes'   => ['jid' => trim($_POST['jid_our_classes']),   'automations' => ['lembrete_aula']],
             'desafio'       => ['jid' => trim($_POST['jid_desafio']),        'automations' => ['auto_kick', 'aviso']],
@@ -244,6 +247,9 @@ $config = $configLoaded ? ($configRes['data'] ?? []) : [];
 $admin_jid = $config['admin_jid'] ?? '556192666148@s.whatsapp.net';
 $extra_admin_jids = $config['extra_admin_jids'] ?? [];
 $daily_ranking_send_enabled = isset($config['daily_ranking_send_enabled']) ? (bool)$config['daily_ranking_send_enabled'] : true;
+$weekly_ranking_send_enabled = isset($config['weekly_ranking_send_enabled']) ? (bool)$config['weekly_ranking_send_enabled'] : true;
+$monthly_ranking_send_enabled = isset($config['monthly_ranking_send_enabled']) ? (bool)$config['monthly_ranking_send_enabled'] : true;
+$yearly_ranking_send_enabled = isset($config['yearly_ranking_send_enabled']) ? (bool)$config['yearly_ranking_send_enabled'] : true;
 $jid_our_classes  = $config['groups']['our_classes']['jid']   ?? '';
 $jid_desafio      = $config['groups']['desafio']['jid']       ?? '';
 $jid_the_lounge   = $config['groups']['the_lounge']['jid']    ?? '';
