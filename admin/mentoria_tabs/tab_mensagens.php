@@ -123,6 +123,13 @@ $labelClasses = $isEs ? '📚 El Aula (Classes)' : '📹 Our Classes';
                 <textarea name="tpl_welcome"><?= htmlspecialchars($tpl_welcome) ?></textarea>
                 <p class="help-text">Use <code>{name}</code> para o nome ou <code>@{name}</code> para marcar a pessoa.</p>
             </div>
+            <div class="form-group" style="margin-top: 20px; padding: 14px 16px; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; background: rgba(255,255,255,0.03);">
+                <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 4px;">
+                    <input type="checkbox" name="daily_ranking_send_enabled" value="1" <?= (!empty($daily_ranking_send_enabled)) ? 'checked' : '' ?> style="width: 18px; height: 18px; accent-color: #22c55e;">
+                    <span>📊 Enviar mensagens diárias de Ranking no WhatsApp</span>
+                </label>
+                <p class="help-text" style="margin: 4px 0 0 28px;">Quando desativado, o sistema <strong>continua contabilizando os pontos diariamente</strong> (para os rankings semanal, mensal e anual), mas não envia as 3 mensagens diárias no grupo The Lounge.</p>
+            </div>
             <div class="form-group" style="margin-top: 20px;">
                 <label>⭐ Ranking Diário — Student of the Day</label>
                 <textarea name="tpl_ranking_student" style="min-height: 180px;"><?= htmlspecialchars($tpl_ranking_student ?? '') ?></textarea>
