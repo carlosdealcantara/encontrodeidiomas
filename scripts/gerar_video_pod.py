@@ -186,6 +186,9 @@ def write_ass(content, path):
         f.write(content)
 
 def download_background(youtube_url, temp_dir):
+    if os.path.isfile(youtube_url):
+        print(f"📁 [2/5] Usando vídeo de fundo local: {youtube_url}")
+        return youtube_url
     print(f"📥 [2/5] Baixando vídeo de fundo ({youtube_url})...")
     bg_path = os.path.join(temp_dir, "bg_video.mp4")
     # Usamos um template sem extensão fixa para que o yt-dlp possa baixar
