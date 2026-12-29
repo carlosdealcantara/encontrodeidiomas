@@ -602,6 +602,7 @@ async function processQueue() {
 
             try {
                 let jid = number.includes('@') ? number : `${number}@s.whatsapp.net`;
+                let resolvedLid = null;
                 let altNumber = null;
 
                 if (number.startsWith('55') && number.length === 13) {
@@ -614,18 +615,22 @@ async function processQueue() {
 
                 // Resolução inteligente de JID para números brasileiros
                 // sock.onWhatsApp() consulta o servidor oficial do WhatsApp
-                // e retorna o JID correto independentemente do formato do número
+                // e retorna o JID correto (e eventualmente o @lid)
                 if (!number.includes('@')) {
                     try {
                         const results = await sock.onWhatsApp(number);
+                        console.log(`[JID Resolver RAW] ${number} -> ${JSON.stringify(results)}`);
                         if (results && results.length > 0 && results[0].exists) {
                             jid = results[0].jid;
-                            console.log(`[JID Resolver] ${number} -> ${jid}`);
+                            if (results[0].lid) resolvedLid = results[0].lid;
+                            console.log(`[JID Resolver] ${number} -> ${jid}${resolvedLid ? ` (lid: ${resolvedLid})` : ''}`);
                         } else if (altNumber) {
                             const altResults = await sock.onWhatsApp(altNumber);
+                            console.log(`[JID Resolver RAW ALT] ${altNumber} -> ${JSON.stringify(altResults)}`);
                             if (altResults && altResults.length > 0 && altResults[0].exists) {
                                 jid = altResults[0].jid;
-                                console.log(`[JID Resolver] ${number} (alt: ${altNumber}) -> ${jid}`);
+                                if (altResults[0].lid) resolvedLid = altResults[0].lid;
+                                console.log(`[JID Resolver] ${number} (alt: ${altNumber}) -> ${jid}${resolvedLid ? ` (lid: ${resolvedLid})` : ''}`);
                             } else {
                                 console.log(`[JID Resolver] AVISO: Número ${number} não encontrado no WhatsApp.`);
                             }
@@ -660,8 +665,28 @@ async function processQueue() {
                             sentResult = await sock.sendMessage(jid, msgPayload);
                             console.log(`[SEND FALLBACK] Sucesso sem generateHighQualityLinkPreview para ${jid}`);
                         } catch (plainErr) {
-                            // 2) Se for número BR e houver variação do 9º dígito, tenta enviar para a alternativa
-                            if (!number.includes('@') && altNumber) {
+                            // 2) Se temos @lid retornado pelo onWhatsApp(), tenta enviar diretamente para o @lid
+                            if (resolvedLid && resolvedLid !== jid) {
+                                try {
+                                    console.log(`[SEND FALLBACK] Tentando envio via @lid: ${resolvedLid}...`);
+                                    sentResult = await sock.sendMessage(resolvedLid, msgPayload);
+                                    jid = resolvedLid;
+                                    console.log(`[SEND FALLBACK] Sucesso via @lid ${resolvedLid}`);
+                                } catch (lidErr) {
+                                    console.log(`[SEND FALLBACK] Falha via @lid ${resolvedLid}: ${lidErr.message}`);
+                                    // 3) Se for número BR e houver variação do 9º dígito, tenta alternativa
+                                    if (!number.includes('@') && altNumber) {
+                                        const altJid = `${altNumber}@s.whatsapp.net`;
+                                        console.log(`[SEND FALLBACK] Tentando alternativa ${altJid}...`);
+                                        sentResult = await sock.sendMessage(altJid, msgPayload);
+                                        jid = altJid;
+                                        console.log(`[SEND FALLBACK] Sucesso na alternativa ${altJid}`);
+                                    } else {
+                                        throw lidErr;
+                                    }
+                                }
+                            } else if (!number.includes('@') && altNumber) {
+                                // 3) Sem @lid, tenta variação do 9º dígito
                                 const altJid = `${altNumber}@s.whatsapp.net`;
                                 console.log(`[SEND FALLBACK] Falha em ${jid} (${plainErr.message}). Tentando alternativa ${altJid}...`);
                                 sentResult = await sock.sendMessage(altJid, msgPayload);
@@ -997,6 +1022,32 @@ app.post('/reset', async (req, res) => {
         setTimeout(() => process.exit(0), 1000); // Força reinício limpo do container
     } catch (e) {
         res.status(500).json({ success: false, error: e.message });
+    }
+});
+
+// Read-only JID/LID diagnostic route
+app.get('/debug-jid', async (req, res) => {
+    if (!isConnected) return res.status(503).json({ success: false, error: 'WhatsApp não conectado.' });
+    const number = String(req.query.number || '').replace(/\D/g, '');
+    if (!number) return res.status(400).json({ success: false, error: 'Informe ?number=...' });
+    let altNumber = null;
+    if (number.startsWith('55') && number.length === 13) {
+        altNumber = number.substring(0, 4) + number.substring(5);
+    } else if (number.startsWith('55') && number.length === 12) {
+        altNumber = number.substring(0, 4) + '9' + number.substring(4);
+    }
+    try {
+        const results = await sock.onWhatsApp(number);
+        const altResults = altNumber ? await sock.onWhatsApp(altNumber) : null;
+        const authDir = path.join(dataDir, 'auth_info_baileys');
+        let matchedSessions = [];
+        try {
+            const files = fs.readdirSync(authDir);
+            matchedSessions = files.filter(f => f.startsWith(`session-${number}.`) || (altNumber && f.startsWith(`session-${altNumber}.`)));
+        } catch (_) {}
+        res.json({ success: true, number, altNumber, results, altResults, matchedSessions });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 
