@@ -110,7 +110,32 @@ function enviarWhatsApp($to, string $message, string $source = 'sistema', ?array
         if ($sync) {
             $payload['sync'] = true;
         }
-        return sendBaileysRequest('/send', $payload, 'POST', $sync ? 55 : 15);
+        $timeout = $sync ? 55 : 15;
+        $maxTentativas = 3;
+        $delaySegundos = 8;
+        $result = [];
+
+        for ($tentativa = 1; $tentativa <= $maxTentativas; $tentativa++) {
+            $result = sendBaileysRequest('/send', $payload, 'POST', $timeout);
+            $httpCode = (int)($result['httpCode'] ?? 0);
+            $errMsg = (string)($result['error'] ?? '');
+
+            // Retry seguro apenas quando o servidor rejeitou por desconexão/reconexão (503)
+            // ou falha de conexão antes da entrega (HTTP 0 sem timeout, evitando duplicidade)
+            $is503 = ($httpCode === 503);
+            $isConnFailure = ($httpCode === 0 && stripos($errMsg, 'timed out') === false);
+
+            if (($is503 || $isConnFailure) && $tentativa < $maxTentativas) {
+                sleep($delaySegundos);
+                continue;
+            }
+
+            $result['attempts'] = $tentativa;
+            return $result;
+        }
+
+        $result['attempts'] = $maxTentativas;
+        return $result;
     }
 }
 
