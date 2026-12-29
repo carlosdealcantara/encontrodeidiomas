@@ -40,12 +40,12 @@ function getBestBaileysUrl() {
     return $tunnelUrl;
 }
 
-function sendBaileysRequest($endpoint, $payload = null, $method = 'POST') {
+function sendBaileysRequest($endpoint, $payload = null, $method = 'POST', int $timeout = 15) {
     $url = getBestBaileysUrl() . $endpoint;
     
     $ch = curl_init($url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+    curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
     $headers = [
         "apikey: " . BAILEYS_API_KEY
     ];
@@ -80,7 +80,7 @@ function sendBaileysRequest($endpoint, $payload = null, $method = 'POST') {
  * Se for Bulk (array), usa /send-bulk.
  * Se for Unitário, usa /send.
  */
-function enviarWhatsApp($to, string $message, string $source = 'sistema', ?array $linkPreview = null, string $priority = 'normal', ?string $dedupKey = null): array {
+function enviarWhatsApp($to, string $message, string $source = 'sistema', ?array $linkPreview = null, string $priority = 'normal', ?string $dedupKey = null, bool $sync = false): array {
     if (is_array($to)) {
         // Bulk
         $payload = [
@@ -107,7 +107,10 @@ function enviarWhatsApp($to, string $message, string $source = 'sistema', ?array
         if ($dedupKey !== null) {
             $payload['dedup_key'] = $dedupKey;
         }
-        return sendBaileysRequest('/send', $payload);
+        if ($sync) {
+            $payload['sync'] = true;
+        }
+        return sendBaileysRequest('/send', $payload, 'POST', $sync ? 55 : 15);
     }
 }
 

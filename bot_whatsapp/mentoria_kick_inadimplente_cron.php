@@ -374,16 +374,17 @@ foreach ($langs as $lang) {
                         $textoSuspensao .= "\n\n" . trim($pix_footer);
                     }
 
-                    echo "      💬 Disparando mensagem de suspensão no privado para {$alunoNome}...\n";
-                    $resWhats = enviarWhatsApp($telefone, $textoSuspensao, 'mentoria_kick_privado');
+                    echo "      💬 Disparando mensagem de suspensão no privado para {$alunoNome} (com confirmação)...\n";
+                    $resWhats = enviarWhatsApp($telefone, $textoSuspensao, 'mentoria_kick_privado', null, 'normal', null, true);
                     $whatsCode = $resWhats['httpCode'] ?? 0;
+                    $whatsDelivered = ($resWhats['success'] ?? false) && !empty($resWhats['data']['delivered']);
 
-                    if ($whatsCode >= 200 && $whatsCode < 300) {
+                    if ($whatsCode >= 200 && $whatsCode < 300 && $whatsDelivered) {
                         $conn->prepare("
                             INSERT INTO mentoria_logs (aluno_id, mensagem_id, data_disparo) 
                             VALUES (?, ?, ?)
                         ")->execute([$alunoId, $msgSuspensaoRow['id'], $hoje]);
-                        echo "      ✅ Mensagem de suspensão enviada com sucesso no privado (HTTP {$whatsCode}).\n";
+                        echo "      ✅ Mensagem de suspensão ENTREGUE com sucesso no privado (HTTP {$whatsCode}).\n";
 
                         // Notifica Telegram com cópia da mensagem enviada
                         $telegramToken = $_ENV['TELEGRAM_COBRANCA_BOT_TOKEN'] ?? getenv('TELEGRAM_COBRANCA_BOT_TOKEN');
@@ -417,7 +418,40 @@ foreach ($langs as $lang) {
                             curl_close($chTel);
                         }
                     } else {
-                        echo "      ⚠️ Falha ao entregar mensagem no privado (HTTP {$whatsCode}).\n";
+                        $erroWhats = $resWhats['error'] ?? ($resWhats['data']['error'] ?? 'Entrega não confirmada pelo WhatsApp');
+                        echo "      ⚠️ Falha ao entregar mensagem no privado (HTTP {$whatsCode} | {$erroWhats}).\n";
+
+                        // Notifica Telegram que o aluno FOI removido mas a mensagem privada FALHOU
+                        try {
+                            $telegramToken = $_ENV['TELEGRAM_COBRANCA_BOT_TOKEN'] ?? getenv('TELEGRAM_COBRANCA_BOT_TOKEN');
+                            $telegramChatId = $_ENV['TELEGRAM_COBRANCA_CHAT_ID'] ?? getenv('TELEGRAM_COBRANCA_CHAT_ID');
+                            if ($telegramToken && $telegramChatId) {
+                                $msgTelegram = "🚨 *ALUNO REMOVIDO — MAS MENSAGEM PRIVADA FALHOU!*\n";
+                                $msgTelegram .= "─────────────────────────────\n";
+                                $msgTelegram .= "👤 Aluno: *{$alunoNome}*\n";
+                                $msgTelegram .= "🌐 Mentoria: *" . strtoupper($lang) . "*\n";
+                                $msgTelegram .= "📱 WhatsApp: `+{$telefone}`\n";
+                                $msgTelegram .= "❌ Erro no disparo: `{$erroWhats}` (HTTP {$whatsCode})\n";
+                                $msgTelegram .= "ℹ️ *Não foi registrado em `mentoria_logs`. Envie manualmente!*\n";
+                                $msgTelegram .= "─────────────────────────────\n";
+                                $msgTelegram .= "🔗 [Abrir Chat de {$primeiroNome}](https://wa.me/{$telefone})";
+
+                                $urlTel = "https://api.telegram.org/bot{$telegramToken}/sendMessage";
+                                $chTel = curl_init($urlTel);
+                                curl_setopt($chTel, CURLOPT_POST, 1);
+                                curl_setopt($chTel, CURLOPT_POSTFIELDS, http_build_query([
+                                    'chat_id' => $telegramChatId,
+                                    'text' => $msgTelegram,
+                                    'parse_mode' => 'Markdown',
+                                    'disable_web_page_preview' => true
+                                ]));
+                                curl_setopt($chTel, CURLOPT_RETURNTRANSFER, true);
+                                curl_setopt($chTel, CURLOPT_SSL_VERIFYPEER, false);
+                                curl_setopt($chTel, CURLOPT_TIMEOUT, 5);
+                                curl_exec($chTel);
+                                curl_close($chTel);
+                            }
+                        } catch (Throwable $eTel) {}
                     }
                 }
 

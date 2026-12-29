@@ -192,17 +192,51 @@ foreach ($alunos as $aluno) {
                 $telefoneLimpo = "55" . $telefoneLimpo;
             }
             
-            $result = enviarWhatsApp($telefoneLimpo, $textoFinal, 'mentoria_cron');
-            $httpcode = $result['httpCode'];
+            $result = enviarWhatsApp($telefoneLimpo, $textoFinal, 'mentoria_cron', null, 'normal', null, true);
+            $httpcode = $result['httpCode'] ?? 0;
+            $delivered = ($result['success'] ?? false) && !empty($result['data']['delivered']);
             $response = json_encode($result);
             
-            if ($httpcode >= 200 && $httpcode < 300) {
+            if ($httpcode >= 200 && $httpcode < 300 && $delivered) {
                 $stmtLog = $conn->prepare("INSERT INTO mentoria_logs (aluno_id, mensagem_id, data_disparo) VALUES (?, ?, ?)");
                 $stmtLog->execute([$alunoId, $msgId, $dataDisparo]);
-                echo "<p>✅ Mensagem ({$msgConfig['cenario']} - {$alunoLang}) enviada para {$aluno['nome']} (Status API: {$httpcode})</p>";
+                echo "<p>✅ Mensagem ({$msgConfig['cenario']} - {$alunoLang}) ENTREGUE para {$aluno['nome']} (Status API: {$httpcode})</p>";
                 $sucessos++;
             } else {
-                echo "<p>❌ Erro ao enviar para {$aluno['nome']}. API retornou Status: {$httpcode}. Resposta: " . htmlspecialchars($response) . "</p>";
+                $erroDetalhe = $result['error'] ?? ($result['data']['error'] ?? 'Entrega não confirmada pelo WhatsApp');
+                echo "<p>❌ Erro ao entregar para {$aluno['nome']}. API retornou Status: {$httpcode}. Erro: " . htmlspecialchars($erroDetalhe) . " | Resposta: " . htmlspecialchars($response) . "</p>";
+
+                // Alerta imediato no Telegram para evitar kick indevido sem aviso
+                try {
+                    $telegramToken = $_ENV['TELEGRAM_COBRANCA_BOT_TOKEN'] ?? getenv('TELEGRAM_COBRANCA_BOT_TOKEN');
+                    $telegramChatId = $_ENV['TELEGRAM_COBRANCA_CHAT_ID'] ?? getenv('TELEGRAM_COBRANCA_CHAT_ID');
+                    if ($telegramToken && $telegramChatId) {
+                        $msgAlerta = "⚠️ *FALHA NO ENVIO DE LEMBRETE DE COBRANÇA*\n";
+                        $msgAlerta .= "─────────────────────────────\n";
+                        $msgAlerta .= "👤 Aluno: *{$aluno['nome']}* (ID {$alunoId})\n";
+                        $msgAlerta .= "🌐 Mentoria: *" . strtoupper($alunoLang) . "*\n";
+                        $msgAlerta .= "📱 WhatsApp: `+{$telefoneLimpo}`\n";
+                        $msgAlerta .= "📋 Cenário: *{$msgConfig['cenario']}*\n";
+                        $msgAlerta .= "❌ Erro: `{$erroDetalhe}` (HTTP {$httpcode})\n";
+                        $msgAlerta .= "ℹ️ *Não foi registrado em `mentoria_logs`* (kick automático protegido).\n";
+                        $msgAlerta .= "─────────────────────────────\n";
+                        $msgAlerta .= "🔗 [Abrir Chat de {$primeiroNome}](https://wa.me/{$telefoneLimpo})";
+
+                        $chTel = curl_init("https://api.telegram.org/bot{$telegramToken}/sendMessage");
+                        curl_setopt($chTel, CURLOPT_POST, 1);
+                        curl_setopt($chTel, CURLOPT_POSTFIELDS, http_build_query([
+                            'chat_id' => $telegramChatId,
+                            'text' => $msgAlerta,
+                            'parse_mode' => 'Markdown',
+                            'disable_web_page_preview' => true
+                        ]));
+                        curl_setopt($chTel, CURLOPT_RETURNTRANSFER, true);
+                        curl_setopt($chTel, CURLOPT_SSL_VERIFYPEER, false);
+                        curl_setopt($chTel, CURLOPT_TIMEOUT, 5);
+                        curl_exec($chTel);
+                        curl_close($chTel);
+                    }
+                } catch (Throwable $eTel) {}
             }
         } else {
             echo "<p>⏭️ Pulando {$aluno['nome']}: Mensagem ({$msgConfig['cenario']}) já foi enviada hoje.</p>";
