@@ -326,6 +326,18 @@ def capturar_share_link_playwright(tarefa_id, auth_token, channel_name, slug):
         page = context.new_page()
         page.set_default_timeout(60000)
         page.set_default_navigation_timeout(60000)
+        # Bloqueia mídia/imagens/fontes ao capturar o link ody.sh para evitar
+        # buffering de vídeo HD e travamento do Chromium em VPS com pouca RAM.
+        try:
+            def _block_heavy_media(route):
+                if route.request.resource_type in ("media", "image", "font") or any(
+                    ext in route.request.url.lower() for ext in (".m3u8", ".mp4", ".webm", ".ts?")
+                ):
+                    return route.abort()
+                return route.continue_()
+            page.route("**/*", _block_heavy_media)
+        except Exception as route_e:
+            logger.warning(f"[PASSO 7] Não foi possível ativar bloqueio de mídia: {route_e}")
         try:
             page.goto("https://odysee.com", timeout=60000, wait_until="domcontentloaded")
             context.add_cookies([{"name": "auth_token", "value": auth_token, "domain": ".odysee.com", "path": "/"}])
@@ -894,6 +906,16 @@ def publicar_odysee_playwright(tarefa_id, auth_token, title, file_path, slug=Non
             try:
                 page.set_default_timeout(60000)
                 page.set_default_navigation_timeout(60000)
+                try:
+                    def _block_heavy_media_upload(route):
+                        if route.request.resource_type in ("media", "image", "font") or any(
+                            ext in route.request.url.lower() for ext in (".m3u8", ".mp4", ".webm", ".ts?")
+                        ):
+                            return route.abort()
+                        return route.continue_()
+                    page.route("**/*", _block_heavy_media_upload)
+                except Exception as route_e:
+                    logger.warning(f"[PASSO 7] Não foi possível ativar bloqueio de mídia: {route_e}")
 
                 urls_to_try = []
                 if channel_name:
