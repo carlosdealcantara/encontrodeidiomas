@@ -21,7 +21,7 @@ if (!fs.existsSync(dataDir)) {
 
 // Memory Queue & Jobs
 let queue = [];
-let jobs = {}; 
+let jobs = {};
 // jobs format: { jobId: { status: 'running', progress: { current: 0, total: 0 }, logs: [] } }
 
 // Deduplicação idempotente para envios automáticos (evita envio repetido por retentativas)
@@ -83,7 +83,7 @@ function cleanStaleAuthFiles(authDirectory, maxAgeDays = 14) {
                         fs.unlinkSync(filePath);
                         cleaned++;
                     }
-                } catch (e) {}
+                } catch (e) { }
             }
         }
         if (cleaned > 0) {
@@ -502,7 +502,7 @@ async function connectToWhatsApp() {
                 if (sock && typeof sock.uploadPreKeysToServerIfRequired === 'function') {
                     await sock.uploadPreKeysToServerIfRequired();
                 }
-            } catch (pkErr) {}
+            } catch (pkErr) { }
             return msg;
         },
         getMessage: async (key) => {
@@ -515,7 +515,7 @@ async function connectToWhatsApp() {
 
     sock.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect, qr } = update;
-        
+
         if (qr) {
             latestQR = qr;
             console.log('\n======================================');
@@ -532,7 +532,7 @@ async function connectToWhatsApp() {
             const statusCode = lastDisconnect?.error?.output?.statusCode;
             const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
             console.log('Connection closed. StatusCode:', statusCode, '| Reconnecting:', shouldReconnect);
-            
+
             if (shouldReconnect) {
                 setTimeout(connectToWhatsApp, 3000);
             } else {
@@ -593,12 +593,25 @@ async function processQueue() {
         while (isConnected && queue.length > 0) {
             const item = queue.shift();
             const { jobId, number, text, index } = item;
-            
+            let deliveredOk = false;
+            let deliveredJid = null;
+            let deliveredError = null;
+            let deliveredDuration = null;
+
             addLog(jobId, 'process', `[${index}/${jobs[jobId].progress.total}] Enviando para: ${number}`);
-            
+
             try {
                 let jid = number.includes('@') ? number : `${number}@s.whatsapp.net`;
-                
+                let altNumber = null;
+
+                if (number.startsWith('55') && number.length === 13) {
+                    // Tem 13 dígitos (com 9): alternativa sem o 9 (remover 5º dígito)
+                    altNumber = number.substring(0, 4) + number.substring(5);
+                } else if (number.startsWith('55') && number.length === 12) {
+                    // Tem 12 dígitos (sem 9): alternativa com o 9 (inserir após DDD)
+                    altNumber = number.substring(0, 4) + '9' + number.substring(4);
+                }
+
                 // Resolução inteligente de JID para números brasileiros
                 // sock.onWhatsApp() consulta o servidor oficial do WhatsApp
                 // e retorna o JID correto independentemente do formato do número
@@ -608,28 +621,16 @@ async function processQueue() {
                         if (results && results.length > 0 && results[0].exists) {
                             jid = results[0].jid;
                             console.log(`[JID Resolver] ${number} -> ${jid}`);
-                        } else {
-                            // Número não encontrado como está. Tentar variações BR:
-                            let altNumber = null;
-                            if (number.startsWith('55') && number.length === 13) {
-                                // Tem 13 dígitos (com 9): tentar sem o 9 (remover 5º dígito)
-                                altNumber = number.substring(0, 4) + number.substring(5);
-                            } else if (number.startsWith('55') && number.length === 12) {
-                                // Tem 12 dígitos (sem 9): tentar com o 9 (inserir após DDD)
-                                altNumber = number.substring(0, 4) + '9' + number.substring(4);
-                            }
-                            
-                            if (altNumber) {
-                                const altResults = await sock.onWhatsApp(altNumber);
-                                if (altResults && altResults.length > 0 && altResults[0].exists) {
-                                    jid = altResults[0].jid;
-                                    console.log(`[JID Resolver] ${number} (alt: ${altNumber}) -> ${jid}`);
-                                } else {
-                                    console.log(`[JID Resolver] AVISO: Número ${number} não encontrado no WhatsApp.`);
-                                }
+                        } else if (altNumber) {
+                            const altResults = await sock.onWhatsApp(altNumber);
+                            if (altResults && altResults.length > 0 && altResults[0].exists) {
+                                jid = altResults[0].jid;
+                                console.log(`[JID Resolver] ${number} (alt: ${altNumber}) -> ${jid}`);
                             } else {
                                 console.log(`[JID Resolver] AVISO: Número ${number} não encontrado no WhatsApp.`);
                             }
+                        } else {
+                            console.log(`[JID Resolver] AVISO: Número ${number} não encontrado no WhatsApp.`);
                         }
                     } catch (resolveErr) {
                         console.log(`[JID Resolver] Erro ao resolver ${number}: ${resolveErr.message}. Usando formato padrão.`);
@@ -637,28 +638,60 @@ async function processQueue() {
                 }
 
                 const startTime = Date.now();
-                
+
                 const msgPayload = { text };
-                
+
                 if (item.mentions && Array.isArray(item.mentions)) {
                     msgPayload.mentions = item.mentions;
                 }
-                
+
                 // Injeção manual de linkPreview desativada para dar lugar ao generateHighQualityLinkPreview nativo
                 // if (item.linkPreview) { ... }
-                
-                const sentResult = await sock.sendMessage(jid, msgPayload, { generateHighQualityLinkPreview: true });
+
+                let sentResult;
+                try {
+                    sentResult = await sock.sendMessage(jid, msgPayload, { generateHighQualityLinkPreview: true });
+                } catch (sendErr) {
+                    const sendErrMsg = sendErr.message || '';
+                    if (sendErrMsg.includes('bad-request')) {
+                        console.log(`[SEND FALLBACK] bad-request em ${jid} com generateHighQualityLinkPreview. Detalhes:`, sendErr.data || sendErr.output || sendErrMsg);
+                        // 1) Tenta novamente sem generateHighQualityLinkPreview (payload simples)
+                        try {
+                            sentResult = await sock.sendMessage(jid, msgPayload);
+                            console.log(`[SEND FALLBACK] Sucesso sem generateHighQualityLinkPreview para ${jid}`);
+                        } catch (plainErr) {
+                            // 2) Se for número BR e houver variação do 9º dígito, tenta enviar para a alternativa
+                            if (!number.includes('@') && altNumber) {
+                                const altJid = `${altNumber}@s.whatsapp.net`;
+                                console.log(`[SEND FALLBACK] Falha em ${jid} (${plainErr.message}). Tentando alternativa ${altJid}...`);
+                                sentResult = await sock.sendMessage(altJid, msgPayload);
+                                jid = altJid;
+                                console.log(`[SEND FALLBACK] Sucesso na alternativa ${altJid}`);
+                            } else {
+                                throw plainErr;
+                            }
+                        }
+                    } else {
+                        throw sendErr;
+                    }
+                }
+
                 if (sentResult && sentResult.key && sentResult.key.id && sentResult.message) {
                     storeMessageForRetry(sentResult.key.id, sentResult.message);
                 }
-                
+
                 const duration = ((Date.now() - startTime) / 1000).toFixed(2);
+                deliveredOk = true;
+                deliveredJid = jid;
+                deliveredDuration = duration;
                 addLog(jobId, 'success', `[SUCESSO] Mensagem entregue. Tempo: ${duration}s.`);
-                
+
             } catch (err) {
                 const errorMsg = err.message || 'Erro desconhecido';
-                addLog(jobId, 'error', `[FALHA] Erro no disparo: ${errorMsg}`);
-                
+                deliveredError = errorMsg;
+                const extraInfo = err.data ? ` | data=${JSON.stringify(err.data)}` : (err.output ? ` | output=${JSON.stringify(err.output)}` : '');
+                addLog(jobId, 'error', `[FALHA] Erro no disparo: ${errorMsg}${extraInfo}`);
+
                 // Erros transitórios (conexão ou timeout): recoloca na fila para retentativa.
                 // O item só é descartado definitivamente em erros definitivos (ex: JID inválido).
                 const isTransient = errorMsg.includes('Connection Closed')
@@ -676,16 +709,33 @@ async function processQueue() {
                             queue.unshift(item);
                             if (isConnected && !isProcessingQueue) processQueue();
                         }, 10000);
+                        if (errorMsg.includes('Connection Closed') || errorMsg.includes('Stream Errored')) {
+                            isConnected = false;
+                        }
+                        break;
                     } else {
                         addLog(jobId, 'info', `[DESCARTADO] ${item._retries} tentativas esgotadas para ${number}.`);
                     }
                     if (errorMsg.includes('Connection Closed') || errorMsg.includes('Stream Errored')) {
                         isConnected = false;
                     }
+                    if (typeof item._onDone === 'function') {
+                        item._onDone({ success: false, delivered: false, error: errorMsg });
+                    }
                     break;
                 }
             }
-            
+
+            if (typeof item._onDone === 'function') {
+                item._onDone({
+                    success: deliveredOk,
+                    delivered: deliveredOk,
+                    jid: deliveredJid,
+                    duration: deliveredDuration,
+                    error: deliveredError
+                });
+            }
+
             updateProgress(jobId, index);
 
             // Check if job completed
@@ -694,10 +744,10 @@ async function processQueue() {
                 addLog(jobId, 'info', 'Tarefa concluída!');
                 setJobStatus(jobId, 'completed');
             }
-            
+
             // Pausa obrigatória para proteger o chip anti-spam
             if (queue.length > 0) {
-                addLog(jobId, 'info', `Aguardando ${DELAY_ENTRE_GRUPOS_MS/1000}s de proteção anti-spam antes do próximo grupo...`);
+                addLog(jobId, 'info', `Aguardando ${DELAY_ENTRE_GRUPOS_MS / 1000}s de proteção anti-spam antes do próximo grupo...`);
                 await new Promise(r => setTimeout(r, DELAY_ENTRE_GRUPOS_MS));
             }
         }
@@ -712,7 +762,7 @@ async function processQueue() {
 app.post('/clear-queue', (req, res) => {
     const cleared = queue.length;
     queue.length = 0; // Esvazia o array in-memory imediatamente
-    
+
     // Marca todos os jobs 'running' como abortados
     for (const id in jobs) {
         if (jobs[id].status === 'running') {
@@ -721,7 +771,7 @@ app.post('/clear-queue', (req, res) => {
         }
     }
     saveJobsToFile();
-    
+
     console.log(`[EMERGÊNCIA] Fila esvaziada! ${cleared} itens removidos.`);
     res.json({ success: true, cleared });
 });
@@ -753,16 +803,16 @@ app.post('/send-bulk', (req, res) => {
         if (!Array.isArray(groups) || !textMessage?.text) {
             return res.status(400).json({ success: false, error: 'Invalid payload' });
         }
-        
+
         const jobId = Math.random().toString(36).substring(2, 10);
-        
+
         jobs[jobId] = {
             status: 'running',
             progress: { current: 0, total: groups.length },
             logs: []
         };
         saveJobsToFile();
-        
+
         addLog(jobId, 'info', `Iniciando disparo em lote (${groups.length} grupos)...`);
 
         groups.forEach((groupInfo, idx) => {
@@ -777,11 +827,11 @@ app.post('/send-bulk', (req, res) => {
                 source: source || 'bulk'
             }, priority || 'normal');
         });
-        
+
         if (isConnected && !isProcessingQueue) {
             processQueue();
         }
-        
+
         res.json({ success: true, jobId, queued: groups.length });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
@@ -790,11 +840,14 @@ app.post('/send-bulk', (req, res) => {
 
 // Universal Single Send Route
 app.post('/send', (req, res) => {
-    if (!isConnected) return res.status(503).json({ success: false, error: 'WhatsApp não conectado. Escaneie o QR Code primeiro.' });
+    if (!isConnected) {
+        console.log(`[Universal Endpoint] REJEITADO 503 (WhatsApp desconectado) para ${req.body?.to || 'desconhecido'} (Source: ${req.body?.source || 'desconhecida'})`);
+        return res.status(503).json({ success: false, delivered: false, error: 'WhatsApp não conectado. Escaneie o QR Code primeiro.' });
+    }
     try {
-        const { to, message, source, linkPreview, priority, dedup_key } = req.body;
-        if (!to || !message) return res.status(400).json({ success: false, error: 'Parâmetros "to" e "message" são obrigatórios' });
-        
+        const { to, message, source, linkPreview, priority, dedup_key, sync } = req.body;
+        if (!to || !message) return res.status(400).json({ success: false, delivered: false, error: 'Parâmetros "to" e "message" são obrigatórios' });
+
         // Se já existe um dedup_key ativo ou já processado nas últimas 24h, evita reenvio duplicado
         if (dedup_key) {
             if (isDedupKeyPresent(dedup_key) || queue.some(q => q.dedup_key === dedup_key)) {
@@ -812,10 +865,13 @@ app.post('/send', (req, res) => {
 
         const jobId = 'unit_' + Math.random().toString(36).substring(2, 10);
         jobs[jobId] = { status: 'running', progress: { current: 0, total: 1 }, logs: [] };
-        
-        console.log(`[Universal Endpoint] Enfileirando mensagem para ${to} (Source: ${source || 'desconhecida'} | Prioridade: ${itemPriority}${dedup_key ? ` | Dedup: ${dedup_key}` : ''})`);
-        
-        enqueueItem({
+
+        console.log(`[Universal Endpoint] Enfileirando mensagem para ${to} (Source: ${source || 'desconhecida'} | Prioridade: ${itemPriority}${sync ? ' | SYNC' : ''}${dedup_key ? ` | Dedup: ${dedup_key}` : ''})`);
+
+        let responded = false;
+        let syncTimer = null;
+
+        const queueItem = {
             jobId,
             number: to,
             text: message,
@@ -824,15 +880,55 @@ app.post('/send', (req, res) => {
             priority: itemPriority,
             source: source || 'unitario',
             dedup_key: dedup_key || null
-        }, itemPriority);
-        
+        };
+
+        if (sync) {
+            queueItem._onDone = (result) => {
+                if (responded) return;
+                responded = true;
+                if (syncTimer) clearTimeout(syncTimer);
+                if (result.delivered) {
+                    return res.status(200).json({
+                        success: true,
+                        delivered: true,
+                        jobId,
+                        jid: result.jid,
+                        duration: result.duration,
+                        priority: itemPriority
+                    });
+                }
+                return res.status(502).json({
+                    success: false,
+                    delivered: false,
+                    jobId,
+                    error: result.error || 'Falha no envio via WhatsApp'
+                });
+            };
+
+            syncTimer = setTimeout(() => {
+                if (responded) return;
+                responded = true;
+                queueItem._onDone = null;
+                return res.status(504).json({
+                    success: false,
+                    delivered: false,
+                    jobId,
+                    error: 'Timeout aguardando confirmação de entrega na fila do Baileys'
+                });
+            }, 45000);
+        }
+
+        enqueueItem(queueItem, itemPriority);
+
         if (isConnected && !isProcessingQueue) {
             processQueue();
         }
-        
-        res.json({ success: true, jobId, queued: 1, priority: itemPriority });
+
+        if (!sync) {
+            res.json({ success: true, jobId, queued: 1, priority: itemPriority });
+        }
     } catch (err) {
-        res.status(500).json({ success: false, error: err.message });
+        res.status(500).json({ success: false, delivered: false, error: err.message });
     }
 });
 
@@ -842,7 +938,7 @@ app.post('/send-mention', (req, res) => {
     try {
         const { to, message, mentions, priority, source, dedup_key } = req.body;
         if (!to || !message || !Array.isArray(mentions)) return res.status(400).json({ success: false, error: 'Parâmetros "to", "message" e "mentions" são obrigatórios' });
-        
+
         if (dedup_key) {
             if (isDedupKeyPresent(dedup_key) || queue.some(q => q.dedup_key === dedup_key)) {
                 console.log(`[DEDUP-SKIP] Mensagem mencionada para ${to} ignorada pois dedup_key '${dedup_key}' já foi enfileirada/enviada.`);
@@ -854,7 +950,7 @@ app.post('/send-mention', (req, res) => {
         const itemPriority = priority || 'normal';
         const jobId = 'ment_' + Math.random().toString(36).substring(2, 10);
         jobs[jobId] = { status: 'running', progress: { current: 0, total: 1 }, logs: [] };
-        
+
         enqueueItem({
             jobId,
             number: to,
@@ -865,11 +961,11 @@ app.post('/send-mention', (req, res) => {
             source: source || 'mention',
             dedup_key: dedup_key || null
         }, itemPriority);
-        
+
         if (isConnected && !isProcessingQueue) {
             processQueue();
         }
-        
+
         res.json({ success: true, jobId, queued: 1, priority: itemPriority });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
@@ -907,11 +1003,11 @@ app.post('/reset', async (req, res) => {
 // Status route (matches test_cadence.php expected format)
 app.get('/status', (req, res) => {
     const { jobId } = req.query;
-    
+
     if (jobId && jobs[jobId]) {
         return res.json(jobs[jobId]);
     }
-    
+
     // Default fallback if no jobId requested or found
     res.json({
         status: isConnected ? 'idle' : 'disconnected',

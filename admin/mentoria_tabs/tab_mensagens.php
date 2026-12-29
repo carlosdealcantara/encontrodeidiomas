@@ -123,6 +123,134 @@ $labelClasses = $isEs ? '📚 El Aula (Classes)' : '📹 Our Classes';
                 <textarea name="tpl_welcome"><?= htmlspecialchars($tpl_welcome) ?></textarea>
                 <p class="help-text">Use <code>{name}</code> para o nome ou <code>@{name}</code> para marcar a pessoa.</p>
             </div>
+            <style>
+                .ranking-toggles-box {
+                    margin-top: 28px;
+                    padding: 18px 20px;
+                    border: 1px solid rgba(255,255,255,0.1);
+                    border-radius: 12px;
+                    background: rgba(255,255,255,0.03);
+                }
+                .ranking-toggles-box h4 {
+                    margin: 0 0 6px 0;
+                    font-size: 1rem;
+                    color: #fff;
+                }
+                .ranking-toggles-box .rt-sub {
+                    margin: 0 0 14px 0;
+                    font-size: 0.85rem;
+                    color: var(--text-dim);
+                }
+                .ranking-toggle-row {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 16px;
+                    padding: 11px 0;
+                    border-top: 1px solid rgba(255,255,255,0.07);
+                }
+                .ranking-toggle-row:first-of-type {
+                    border-top: none;
+                    padding-top: 4px;
+                }
+                .ranking-toggle-info strong {
+                    display: block;
+                    font-size: 0.92rem;
+                    color: #f1f5f9;
+                    font-weight: 600;
+                }
+                .ranking-toggle-info span {
+                    display: block;
+                    font-size: 0.8rem;
+                    color: var(--text-dim);
+                    margin-top: 2px;
+                }
+                .ei-switch {
+                    position: relative;
+                    display: inline-block;
+                    width: 44px;
+                    height: 24px;
+                    flex-shrink: 0;
+                }
+                .ei-switch input {
+                    opacity: 0;
+                    width: 0;
+                    height: 0;
+                }
+                .ei-switch-slider {
+                    position: absolute;
+                    cursor: pointer;
+                    inset: 0;
+                    background-color: rgba(148,163,184,0.3);
+                    transition: 0.2s;
+                    border-radius: 24px;
+                }
+                .ei-switch-slider:before {
+                    position: absolute;
+                    content: "";
+                    height: 18px;
+                    width: 18px;
+                    left: 3px;
+                    bottom: 3px;
+                    background-color: #fff;
+                    transition: 0.2s;
+                    border-radius: 50%;
+                }
+                .ei-switch input:checked + .ei-switch-slider {
+                    background-color: #22c55e;
+                }
+                .ei-switch input:checked + .ei-switch-slider:before {
+                    transform: translateX(20px);
+                }
+            </style>
+            <div class="ranking-toggles-box">
+                <h4>⚙️ Envio Automático de Rankings no WhatsApp</h4>
+                <p class="rt-sub">Desligar um toggle apenas pausa o envio da mensagem no grupo The Lounge. A contagem diária de pontos continua funcionando normalmente.</p>
+
+                <div class="ranking-toggle-row">
+                    <div class="ranking-toggle-info">
+                        <strong>📊 Ranking Diário</strong>
+                        <span>Student of the Day, Top Messenger e Top Reactor (00:00)</span>
+                    </div>
+                    <label class="ei-switch" title="Ativar/desativar envio do Ranking Diário">
+                        <input type="checkbox" name="daily_ranking_send_enabled" value="1" <?= (!empty($daily_ranking_send_enabled)) ? 'checked' : '' ?>>
+                        <span class="ei-switch-slider"></span>
+                    </label>
+                </div>
+
+                <div class="ranking-toggle-row">
+                    <div class="ranking-toggle-info">
+                        <strong>🗓️ Ranking Semanal</strong>
+                        <span>Enviado toda segunda-feira às 09:00</span>
+                    </div>
+                    <label class="ei-switch" title="Ativar/desativar envio do Ranking Semanal">
+                        <input type="checkbox" name="weekly_ranking_send_enabled" value="1" <?= (!empty($weekly_ranking_send_enabled)) ? 'checked' : '' ?>>
+                        <span class="ei-switch-slider"></span>
+                    </label>
+                </div>
+
+                <div class="ranking-toggle-row">
+                    <div class="ranking-toggle-info">
+                        <strong>🗃️ Ranking Mensal</strong>
+                        <span>Enviado no dia 1º de cada mês às 09:00</span>
+                    </div>
+                    <label class="ei-switch" title="Ativar/desativar envio do Ranking Mensal">
+                        <input type="checkbox" name="monthly_ranking_send_enabled" value="1" <?= (!empty($monthly_ranking_send_enabled)) ? 'checked' : '' ?>>
+                        <span class="ei-switch-slider"></span>
+                    </label>
+                </div>
+
+                <div class="ranking-toggle-row">
+                    <div class="ranking-toggle-info">
+                        <strong>🏅 Ranking Anual</strong>
+                        <span>Enviado no dia 1º de janeiro às 10:00</span>
+                    </div>
+                    <label class="ei-switch" title="Ativar/desativar envio do Ranking Anual">
+                        <input type="checkbox" name="yearly_ranking_send_enabled" value="1" <?= (!empty($yearly_ranking_send_enabled)) ? 'checked' : '' ?>>
+                        <span class="ei-switch-slider"></span>
+                    </label>
+                </div>
+            </div>
             <div class="form-group" style="margin-top: 20px;">
                 <label>⭐ Ranking Diário — Student of the Day</label>
                 <textarea name="tpl_ranking_student" style="min-height: 180px;"><?= htmlspecialchars($tpl_ranking_student ?? '') ?></textarea>

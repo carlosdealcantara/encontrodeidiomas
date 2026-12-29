@@ -607,6 +607,12 @@ def publicar_odysee_playwright(tarefa_id, auth_token, title, file_path, slug=Non
         upload_ok = False
         
         for ciclo in range(480):  # 480 x 30s = 4h
+            # Mantém o heartbeat vivo durante uploads longos para evitar kill do autoheal
+            try:
+                with open('/tmp/worker_heartbeat.txt', 'w') as f:
+                    f.write(str(time.time()))
+            except Exception as hb_e:
+                logger.warning(f"[PASSO 6] Erro ao atualizar heartbeat: {hb_e}")
             page.wait_for_timeout(30000)
             url_atual = page.url
             logger.info(f"[PASSO 6] Ciclo {ciclo}/480 | URL: {url_atual}")

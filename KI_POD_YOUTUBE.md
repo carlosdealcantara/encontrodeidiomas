@@ -109,32 +109,36 @@ Ao concluir a geração do vídeo de qualquer episódio, a IA deve **obrigatoria
 > Títulos que funcionam como **cavalo de Troia** — começam com um tema humano universal (medo, perda, FOMO, constrangimento, desejo) e entregam o conteúdo de inglês dentro do vídeo. São válidos e altamente recomendados desde que a **promessa seja 100% cumprida no áudio**. Exemplo: se o Carlos mencionou FOMO e o medo de perder coisas na vida, um título como *"Perder ou Deixar Passar: a reflexão que você precisa ouvir hoje"* é legítimo e tem CTR massivo, pois o tema real foi abordado no Pod.
 >
 > **Regras Inegociáveis de Construção:**
-> 1. **Loop Aberto (Curiosity Gap):** O título deve instigar uma dúvida ou tensão que **SÓ o clique resolve**. É **PROIBIDO** entregar a resposta/solução no título (se já revelou a resposta, matou o motivo de clicar).
-> 2. **Front-Loaded (Impacto nos primeiros 45 a 55 caracteres):** O YouTube corta títulos longos no mobile e na TV após ~55 caracteres. O gancho emocional e a palavra-chave devem vir **no início**, nunca escondidos no final antes do corte por "...".
-> 3. **Acionar pelo menos 1 dos 5 Gatilhos Emocionais:**
->    - *Medo / Urgência / Anti-erro:* Passar vergonha, soar indelicado, arrumar confusão (`CUIDADO ao falar...`, `NÃO diga isso...`).
->    - *Curiosidade Intensa:* Um segredo ou contraste oculto (`O detalhe que ninguém te contou...`, `Por que nativos nunca usam...`).
->    - *Desejo de Recompensa:* Falar com naturalidade imediata (`O jeito simples de falar como nativo...`).
->    - *Surpresa / Choque:* Quebra de crença comum (`Essa palavra NÃO significa o que você pensa...`).
->    - *FOMO / Vida Real:* Conexão com emoção humana universal, não apenas erro de gramática (`Você tem medo de perder coisas na vida?`, `Todo brasileiro sente isso e não sabe nomear...`).
+> 1. **Substância Real logo nas Primeiras Palavras (PROIBIDO Títulos Genéricos):** É **PROIBIDO** usar fórmulas vazias e gastas como *"NUNCA erre isso"*, *"PARE de fazer isso"*, *"O erro que te trava"* ou *"Cuidado ao falar..."* sem conteúdo concreto. As **primeiras palavras do título** já devem entregar uma palavra, expressão, verbo, contraste ou exemplo **real** minerado da transcrição para provar, antes do clique, que o vídeo tem substância e não é conversa genérica.
+>    - *Exemplos validados (Pod #50):*
+>      - `"Auxiliar" em inglês = HELP: simplifique seu português pra falar | Pod #50`
+>      - `HELP e DO: os 2 verbos que salvam quando você trava no inglês | Pod #50`
+>      - `I WENT em vez de "eu tinha pensado que poderia ter ido" | Pod #50`
+>      - `What do you do for a living? 4 jeitos simples de perguntar | Pod #50`
+> 2. **Front-Loaded (Impacto nos primeiros 45 a 55 caracteres):** O YouTube corta títulos longos no mobile e na TV após ~55 caracteres. A palavra/expressão real do episódio e o gancho concreto devem vir **no início**, nunca escondidos no final antes do corte por "...".
+> 3. **Acionar pelo menos 1 dos 5 Gatilhos Emocionais (sempre ancorado no conteúdo real):**
+>    - *Identificação Imediata:* Palavra ou frase que o brasileiro já travou tentando traduzir (`"Auxiliar" em inglês = HELP...`).
+>    - *Contraste Concreto:* O jeito longo/errado vs. o jeito simples (`I WENT em vez de "eu tinha pensado..."`).
+>    - *Recompensa Prática:* Ferramenta ou verbo direto ao ponto (`HELP e DO: os 2 verbos que salvam...`).
+>    - *Surpresa / Choque:* Quebra de crença com o termo real exposto.
+>    - *FOMO / Vida Real:* Conexão com emoção humana universal, sempre citada com substância real do áudio.
 > 4. **Palavra(s) em CAIXA ALTA (Visual Emphasis):** Todo título deve conter **1 ou 2 palavras em letras maiúsculas** para criar interrupção visual no feed. Regras:
->    - Use em palavras de impacto máximo: verbos de alerta (`NÃO`, `NUNCA`, `CUIDADO`), conceitos centrais do episódio (`LOSE`, `MISS`, `FOMO`) ou adjetivos de choque (`ERRADO`, `ABSURDO`).
+>    - Use nos termos centrais do episódio (`HELP`, `DO`, `I WENT`, `LOSE`, `MISS`) ou em verbos de contraste/alerta quando fizer sentido.
 >    - **Máximo 2 palavras** em caixa alta — mais do que isso soa spam e reduz credibilidade.
->    - Posicione de preferência **no início ou no meio** do título, onde o olho cai primeiro no feed.
->    - Exemplo correto: `Você usa LOSE quando deveria usar MISS | Pod #16` ou `NÃO cometa esse erro de prazo em inglês | Pod #16`.
+>    - Posicione de preferência **no início** do título, onde o olho cai primeiro no feed.
 > 5. **Promessa Verdadeira (Zero Clickbait Falso):** O YouTube cruza CTR com retenção inicial. A promessa deve ser forte e instigante, mas **100% cumprida e respondida** no áudio para reter a audiência e evitar punição algorítmica.
-> 6. **Complementaridade Absoluta com a Thumbnail:** O título foca no contexto e consequência; a capa ataca a emoção visual rápida. **Nunca repita as mesmas palavras da capa no título.**
+> 6. **Complementaridade Absoluta com a Thumbnail:** O título foca no conteúdo concreto, termo real e contexto; a capa ataca a emoção visual rápida. **Nunca repita as mesmas palavras da capa no título.**
 >
 > **Formato Obrigatório de Entrega:**
 > Entregar **3 variações prontas para Teste A/B** no YouTube Studio (para medir CTR real e tempo de exibição):
-> - **Opção A (Broad Appeal / Clickbait Emocional Legítimo):** Título de apelo humano universal, minerado da transcrição. Foco em tema de vida, psicologia ou situação social — sem mencionar "aula" ou "inglês" explicitamente. CTR máximo.
-> - **Opção B (Curiosidade Técnica / Loop Aberto):** Foco no contraste ou na regra de inglês que ninguém ensina. Para quem já sabe que quer aprender.
-> - **Opção C (Anti-erro / Consequência):** Foco na consequência social ou constrangimento de errar. Instiga medo de usar errado.
+> - **Opção A (Entrega Imediata / Palavra ou Verbo na Frente):** Começa exatamente com o termo, verbo ou expressão real do áudio que resolve uma dor prática logo no primeiro contato visual.
+> - **Opção B (Contraste Concreto / Vida Real):** Começa com um exemplo real de frase enrolada vs. simples (ou erro real vs. acerto) minerado da transcrição.
+> - **Opção C (Busca / SEO com Substância):** Começa com a pergunta ou expressão exata em inglês/português que as pessoas realmente pesquisam, seguida do benefício direto.
 >
 > ```text
-> [Opção A - Broad Appeal / Clickbait Emocional]: [Gancho humano universal minerado da transcrição] | Pod #<N>
-> [Opção B - Curiosidade / Loop Aberto]: [Gancho técnico que insinua sem entregar] | Pod #<N>
-> [Opção C - Anti-erro / Consequência]: [Gancho de consequência social ou constrangimento] | Pod #<N>
+> [Opção A - Entrega Imediata]: [Termo/verbo real da transcrição logo no início + gancho prático] | Pod #<N>
+> [Opção B - Contraste Concreto]: [Exemplo real curto vs. longo da transcrição] | Pod #<N>
+> [Opção C - SEO com Substância]: [Expressão/dúvida real pesquisável + promessa direta] | Pod #<N>
 > ```
 
 ### B. Descrição Completa do YouTube (Pronta para copiar e colar em 1 clique)

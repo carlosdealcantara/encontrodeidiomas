@@ -77,6 +77,13 @@ foreach ($langs as $lang) {
     echo "\n🌐 Processando ranking periódico [{$lang}] — {$periodTitle}\n";
 
     $config      = getMentoriaConfig($lang);
+    $toggleKey   = "{$period}_ranking_send_enabled";
+    $sendEnabled = isset($config[$toggleKey]) ? (bool)$config[$toggleKey] : true;
+    if (!$sendEnabled) {
+        echo "  ⏸️ Envio do ranking {$period} [{$lang}] está DESATIVADO nas configurações.\n";
+        continue;
+    }
+
     $targetGroup = $config['groups']['the_lounge']['jid'] ?? null;
 
     if (!$targetGroup) {

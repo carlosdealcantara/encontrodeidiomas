@@ -83,7 +83,7 @@ function logCronExec(
     }
 }
 
-$stmt = $conn->prepare("SELECT * FROM class_schedule WHERE day_of_week = ? AND is_active = 1 AND COALESCE(lang_id, 'en') IN (SELECT lang_id FROM mentoria_langs WHERE ativo = 1)");
+$stmt = $conn->prepare("SELECT * FROM class_schedule WHERE day_of_week = ? AND is_active = 1 AND COALESCE(lang_id, 'en') COLLATE utf8mb4_unicode_ci IN (SELECT lang_id COLLATE utf8mb4_unicode_ci FROM mentoria_langs WHERE ativo = 1)");
 $stmt->execute([$diaSemana]);
 $schedules = $stmt->fetchAll(PDO::FETCH_ASSOC);
 

@@ -40,12 +40,12 @@ function getBestBaileysUrl() {
     return $tunnelUrl;
 }
 
-function sendBaileysRequest($endpoint, $payload = null, $method = 'POST') {
+function sendBaileysRequest($endpoint, $payload = null, $method = 'POST', int $timeout = 15) {
     $url = getBestBaileysUrl() . $endpoint;
     
     $ch = curl_init($url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+    curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
     $headers = [
         "apikey: " . BAILEYS_API_KEY
     ];
@@ -80,7 +80,7 @@ function sendBaileysRequest($endpoint, $payload = null, $method = 'POST') {
  * Se for Bulk (array), usa /send-bulk.
  * Se for Unitário, usa /send.
  */
-function enviarWhatsApp($to, string $message, string $source = 'sistema', ?array $linkPreview = null, string $priority = 'normal', ?string $dedupKey = null): array {
+function enviarWhatsApp($to, string $message, string $source = 'sistema', ?array $linkPreview = null, string $priority = 'normal', ?string $dedupKey = null, bool $sync = false): array {
     if (is_array($to)) {
         // Bulk
         $payload = [
@@ -107,7 +107,35 @@ function enviarWhatsApp($to, string $message, string $source = 'sistema', ?array
         if ($dedupKey !== null) {
             $payload['dedup_key'] = $dedupKey;
         }
-        return sendBaileysRequest('/send', $payload);
+        if ($sync) {
+            $payload['sync'] = true;
+        }
+        $timeout = $sync ? 55 : 15;
+        $maxTentativas = 3;
+        $delaySegundos = 8;
+        $result = [];
+
+        for ($tentativa = 1; $tentativa <= $maxTentativas; $tentativa++) {
+            $result = sendBaileysRequest('/send', $payload, 'POST', $timeout);
+            $httpCode = (int)($result['httpCode'] ?? 0);
+            $errMsg = (string)($result['error'] ?? '');
+
+            // Retry seguro apenas quando o servidor rejeitou por desconexão/reconexão (503)
+            // ou falha de conexão antes da entrega (HTTP 0 sem timeout, evitando duplicidade)
+            $is503 = ($httpCode === 503);
+            $isConnFailure = ($httpCode === 0 && stripos($errMsg, 'timed out') === false);
+
+            if (($is503 || $isConnFailure) && $tentativa < $maxTentativas) {
+                sleep($delaySegundos);
+                continue;
+            }
+
+            $result['attempts'] = $tentativa;
+            return $result;
+        }
+
+        $result['attempts'] = $maxTentativas;
+        return $result;
     }
 }
 

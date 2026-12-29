@@ -518,6 +518,21 @@ foreach ($langs as $lang) {
         continue;
     }
 
+    // Verifica se o envio das mensagens diárias está ativo nas configurações (padrão: true)
+    // A gravação em mentoria_daily_scores já foi feita acima, preservando os rankings semanal, mensal e anual.
+    $sendDailyRanking = isset($config['daily_ranking_send_enabled']) ? (bool)$config['daily_ranking_send_enabled'] : true;
+    if (!$sendDailyRanking) {
+        echo "  ⏸️ Envio das mensagens diárias de ranking [{$lang}] está DESATIVADO nas configurações. Pontuações salvas normalmente.\n";
+        if (!$dry_run) {
+            registrarConclusaoDisparo($conn, $logType, $ontem, null, [
+                'status'        => 'skipped_disabled',
+                'lang'          => $lang,
+                'messages_sent' => 0
+            ]);
+        }
+        continue;
+    }
+
     if ($dry_run) {
         if ($hasStudents) {
             echo "  [DRY-RUN] Mensagem 1 (Estudante do Dia) seria enviada para {$targetGroup}:\n" . str_repeat('-', 40) . "\n{$msg1}\n" . str_repeat('-', 40) . "\n";

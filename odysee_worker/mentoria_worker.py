@@ -6,6 +6,8 @@ import requests
 import mysql.connector
 import datetime
 import re
+import signal
+from contextlib import contextmanager
 from dotenv import load_dotenv
 from google.oauth2 import service_account
 from google.oauth2.credentials import Credentials
@@ -20,6 +22,32 @@ def normalize_text(text):
     if not text:
         return ""
     return ''.join(c for c in unicodedata.normalize('NFD', text) if unicodedata.category(c) != 'Mn').lower()
+
+def atualizar_heartbeat():
+    """Atualiza arquivo de heartbeat usado pelo HEALTHCHECK do Docker."""
+    try:
+        with open('/tmp/worker_heartbeat.txt', 'w') as f:
+            f.write(str(int(time.time())))
+    except Exception:
+        pass
+
+@contextmanager
+def _hard_timeout(seconds, label="operação"):
+    """Timeout rígido (SIGALRM no Linux) para impedir travamento infinito do Playwright."""
+    if not hasattr(signal, 'SIGALRM'):
+        yield
+        return
+
+    def _handler(signum, frame):
+        raise TimeoutError(f"Timeout rígido de {seconds}s atingido em {label}")
+
+    old_handler = signal.signal(signal.SIGALRM, _handler)
+    signal.alarm(seconds)
+    try:
+        yield
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old_handler)
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
@@ -298,6 +326,18 @@ def capturar_share_link_playwright(tarefa_id, auth_token, channel_name, slug):
         page = context.new_page()
         page.set_default_timeout(60000)
         page.set_default_navigation_timeout(60000)
+        # Bloqueia mídia/imagens/fontes ao capturar o link ody.sh para evitar
+        # buffering de vídeo HD e travamento do Chromium em VPS com pouca RAM.
+        try:
+            def _block_heavy_media(route):
+                if route.request.resource_type in ("media", "image", "font") or any(
+                    ext in route.request.url.lower() for ext in (".m3u8", ".mp4", ".webm", ".ts?")
+                ):
+                    return route.abort()
+                return route.continue_()
+            page.route("**/*", _block_heavy_media)
+        except Exception as route_e:
+            logger.warning(f"[PASSO 7] Não foi possível ativar bloqueio de mídia: {route_e}")
         try:
             page.goto("https://odysee.com", timeout=60000, wait_until="domcontentloaded")
             context.add_cookies([{"name": "auth_token", "value": auth_token, "domain": ".odysee.com", "path": "/"}])
@@ -328,28 +368,26 @@ def capturar_share_link_playwright(tarefa_id, auth_token, channel_name, slug):
                             pass
                         page.wait_for_timeout(8000)
 
-                        try:
-                            page.screenshot(path="/app/screenshots_mentoria/07_video_page.png", timeout=15000)
-                        except Exception as e:
-                            logger.warning(f"[PASSO 7] Screenshot opcional falhou (não crítico): {e}")
-
-                        clicked = page.evaluate("""
-                            () => {
-                                const btn = document.querySelector('button[aria-label="Share"], button[aria-label="Compartilhar"]');
-                                if (btn) { btn.click(); return true; }
-                                return false;
-                            }
-                        """)
-                        if not clicked:
+                        atualizar_heartbeat()
+                        with _hard_timeout(60, f"PASSO 7 share click ({video_url})"):
                             share_btn = page.locator('button[aria-label="Share"], button[aria-label="Compartilhar"]').first
-                            share_btn.click(force=True, no_wait_after=True)
-                        page.wait_for_timeout(2000)
+                            share_btn.wait_for(state="visible", timeout=30000)
+                            page.wait_for_timeout(1500)
+                            try:
+                                share_btn.click(timeout=15000)
+                            except Exception as click_e:
+                                logger.warning(f"[PASSO 7] Clique normal falhou ({click_e}), tentando force=True...")
+                                share_btn = page.locator('button[aria-label="Share"], button[aria-label="Compartilhar"]').first
+                                share_btn.click(force=True, no_wait_after=True, timeout=15000)
 
-                        share_input = page.locator('input[value*="ody.sh"]').first
-                        if not share_input.is_visible():
-                            share_input = page.locator('.modal input[type="text"], .dialog input[type="text"]').first
+                            share_input = page.locator('input[value*="ody.sh"]').first
+                            try:
+                                share_input.wait_for(state="visible", timeout=15000)
+                            except Exception:
+                                share_input = page.locator('.modal input[type="text"], .dialog input[type="text"]').first
+                                share_input.wait_for(state="visible", timeout=10000)
 
-                        val = share_input.input_value(timeout=15000)
+                            val = share_input.input_value(timeout=10000)
                         if val and "ody.sh" in val:
                             share_link = val
                             logger.info(f"[PASSO 7] Link ody.sh capturado (tentativa {tentativa+1}): {share_link}")
@@ -369,8 +407,9 @@ def capturar_share_link_playwright(tarefa_id, auth_token, channel_name, slug):
             logger.warning(f"[PASSO 7] Erro ao capturar link de compartilhamento: {e}")
         finally:
             try:
-                browser.close()
-            except:
+                with _hard_timeout(15, "browser.close()"):
+                    browser.close()
+            except Exception:
                 pass
     return share_link
 
@@ -858,6 +897,16 @@ def publicar_odysee_playwright(tarefa_id, auth_token, title, file_path, slug=Non
             try:
                 page.set_default_timeout(60000)
                 page.set_default_navigation_timeout(60000)
+                try:
+                    def _block_heavy_media_upload(route):
+                        if route.request.resource_type in ("media", "image", "font") or any(
+                            ext in route.request.url.lower() for ext in (".m3u8", ".mp4", ".webm", ".ts?")
+                        ):
+                            return route.abort()
+                        return route.continue_()
+                    page.route("**/*", _block_heavy_media_upload)
+                except Exception as route_e:
+                    logger.warning(f"[PASSO 7] Não foi possível ativar bloqueio de mídia: {route_e}")
 
                 urls_to_try = []
                 if channel_name:
@@ -880,28 +929,26 @@ def publicar_odysee_playwright(tarefa_id, auth_token, title, file_path, slug=Non
                                 pass
                             page.wait_for_timeout(8000)
 
-                            try:
-                                page.screenshot(path="/app/screenshots_mentoria/07_video_page.png", timeout=15000)
-                            except Exception as e:
-                                logger.warning(f"[PASSO 7] Screenshot opcional falhou (não crítico): {e}")
-
-                            clicked = page.evaluate("""
-                                () => {
-                                    const btn = document.querySelector('button[aria-label="Share"], button[aria-label="Compartilhar"]');
-                                    if (btn) { btn.click(); return true; }
-                                    return false;
-                                }
-                            """)
-                            if not clicked:
+                            atualizar_heartbeat()
+                            with _hard_timeout(60, f"PASSO 7 share click ({video_url})"):
                                 share_btn = page.locator('button[aria-label="Share"], button[aria-label="Compartilhar"]').first
-                                share_btn.click(force=True, no_wait_after=True)
-                            page.wait_for_timeout(2000)
+                                share_btn.wait_for(state="visible", timeout=30000)
+                                page.wait_for_timeout(1500)
+                                try:
+                                    share_btn.click(timeout=15000)
+                                except Exception as click_e:
+                                    logger.warning(f"[PASSO 7] Clique normal falhou ({click_e}), tentando force=True...")
+                                    share_btn = page.locator('button[aria-label="Share"], button[aria-label="Compartilhar"]').first
+                                    share_btn.click(force=True, no_wait_after=True, timeout=15000)
 
-                            share_input = page.locator('input[value*="ody.sh"]').first
-                            if not share_input.is_visible():
-                                share_input = page.locator('.modal input[type="text"], .dialog input[type="text"]').first
+                                share_input = page.locator('input[value*="ody.sh"]').first
+                                try:
+                                    share_input.wait_for(state="visible", timeout=15000)
+                                except Exception:
+                                    share_input = page.locator('.modal input[type="text"], .dialog input[type="text"]').first
+                                    share_input.wait_for(state="visible", timeout=10000)
 
-                            val = share_input.input_value(timeout=15000)
+                                val = share_input.input_value(timeout=10000)
                             if val and "ody.sh" in val:
                                 share_link = val
                                 logger.info(f"[PASSO 7] Link ody.sh capturado (tentativa {tentativa+1}): {share_link}")
@@ -921,7 +968,8 @@ def publicar_odysee_playwright(tarefa_id, auth_token, title, file_path, slug=Non
                 logger.warning(f"[PASSO 7] Erro ao capturar link de compartilhamento: {e}")
 
         try:
-            browser.close()
+            with _hard_timeout(15, "browser.close()"):
+                browser.close()
         except Exception as e:
             logger.warning(f"[PASSO 6] Ignorando erro ao fechar browser: {e}")
             
@@ -1359,8 +1407,10 @@ if __name__ == "__main__":
     print("Iniciando Worker de Mentoria...", flush=True)
     cleanup_zombies()
     while True:
+        atualizar_heartbeat()
         try:
             processar_fila()
         except Exception as e:
             logger.error(f"Erro no loop: {e}")
+        atualizar_heartbeat()
         time.sleep(60)
