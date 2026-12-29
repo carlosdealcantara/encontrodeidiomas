@@ -115,9 +115,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
             $telefoneLimpo = "55" . $telefoneLimpo;
         }
         
-        // Disparo via WhatsApp
+        // Disparo via WhatsApp (síncrono com confirmação real de entrega)
+        $whatsStatusMsg = '';
+        $whatsOk = false;
+        $whatsErro = '';
         if ($ativo_whats === 1) {
-            enviarWhatsApp($telefoneLimpo, $textoAgradecimento, 'mentoria_renovar');
+            $resWhats = enviarWhatsApp($telefoneLimpo, $textoAgradecimento, 'mentoria_renovar', null, 'high', null, true);
+            $whatsCode = $resWhats['httpCode'] ?? 0;
+            $whatsOk = ($resWhats['success'] ?? false) && !empty($resWhats['data']['delivered']);
+            if ($whatsOk) {
+                $whatsStatusMsg = ' WhatsApp: entregue com sucesso.';
+            } else {
+                $whatsErro = $resWhats['error'] ?? ($resWhats['data']['error'] ?? 'Entrega não confirmada pelo WhatsApp');
+                $whatsStatusMsg = " ⚠️ ATENÇÃO: WhatsApp FALHOU (HTTP {$whatsCode} | {$whatsErro}) — envie manualmente!";
+            }
         }
         
         // Disparo via Telegram (Relay Manual)
@@ -130,6 +141,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
                 $pixKey = ($alunoLang === 'en') ? 'mentoria_pix_footer' : 'mentoria_pix_footer_' . $alunoLang;
                 $pix_footer = getSetting($pixKey, getSetting('mentoria_pix_footer', "🔑 Chave PIX: 01811018157\nCarlos"));
                 $textoFinalWhats = $textoAgradecimento . "\n\n" . trim($pix_footer);
+                $statusWhatsTelegram = ($ativo_whats !== 1)
+                    ? "⚪ WhatsApp automático desativado"
+                    : ($whatsOk
+                        ? "✅ WhatsApp: ENTREGUE automaticamente"
+                        : "🚨 WhatsApp: FALHOU (`{$whatsErro}`) — envie manualmente!");
                 
                 $msgTelegram = "🔔 *AVISO DE COBRANÇA — Relay Manual*\n";
                 $msgTelegram .= "─────────────────────────────\n";
@@ -138,6 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
                 $msgTelegram .= "📱 WhatsApp: `+{$telefoneLimpo}`\n";
                 $msgTelegram .= "📅 Vencimento: {$novaDataFormatada} (RENOVADO)\n";
                 $msgTelegram .= "📋 Cenário: *Confirmação de Pagamento*\n";
+                $msgTelegram .= "📡 Status: {$statusWhatsTelegram}\n";
                 $msgTelegram .= "─────────────────────────────\n";
                 $msgTelegram .= "*Texto para copiar e enviar:*\n\n";
                 $msgTelegram .= "```\n" . $textoFinalWhats . "\n```\n";
@@ -175,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
             $msgTelegram = str_replace("─────────────────────────────\n*Texto para copiar", $depLine . "─────────────────────────────\n*Texto para copiar", $msgTelegram);
         }
 
-        header('Location: mentoria.php?lang=' . urlencode($alunoLang) . '&msg=Pagamento Registrado! O aluno ' . urlencode($aluno['nome']) . ' foi renovado. Novo vencimento: ' . date('d/m/Y', strtotime($novaData)) . '.' . urlencode($mensagemExtra . $depMsg));
+        header('Location: mentoria.php?lang=' . urlencode($alunoLang) . '&msg=Pagamento Registrado! O aluno ' . urlencode($aluno['nome']) . ' foi renovado. Novo vencimento: ' . date('d/m/Y', strtotime($novaData)) . '.' . urlencode($mensagemExtra . $depMsg . $whatsStatusMsg));
         exit;
     }
 }

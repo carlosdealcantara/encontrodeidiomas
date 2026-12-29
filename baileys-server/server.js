@@ -840,7 +840,10 @@ app.post('/send-bulk', (req, res) => {
 
 // Universal Single Send Route
 app.post('/send', (req, res) => {
-    if (!isConnected) return res.status(503).json({ success: false, delivered: false, error: 'WhatsApp não conectado. Escaneie o QR Code primeiro.' });
+    if (!isConnected) {
+        console.log(`[Universal Endpoint] REJEITADO 503 (WhatsApp desconectado) para ${req.body?.to || 'desconhecido'} (Source: ${req.body?.source || 'desconhecida'})`);
+        return res.status(503).json({ success: false, delivered: false, error: 'WhatsApp não conectado. Escaneie o QR Code primeiro.' });
+    }
     try {
         const { to, message, source, linkPreview, priority, dedup_key, sync } = req.body;
         if (!to || !message) return res.status(400).json({ success: false, delivered: false, error: 'Parâmetros "to" e "message" são obrigatórios' });
