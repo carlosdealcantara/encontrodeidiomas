@@ -368,35 +368,26 @@ def capturar_share_link_playwright(tarefa_id, auth_token, channel_name, slug):
                             pass
                         page.wait_for_timeout(8000)
 
-                        screenshot_ok = True
-                        try:
-                            page.screenshot(path="/app/screenshots_mentoria/07_video_page.png", timeout=15000)
-                        except Exception as e:
-                            screenshot_ok = False
-                            logger.warning(f"[PASSO 7] Screenshot opcional falhou (não crítico): {e}")
-
-                        with _hard_timeout(45, f"PASSO 7 share click ({video_url})"):
-                            clicked = False
-                            if screenshot_ok:
-                                clicked = page.evaluate("""
-                                    () => {
-                                        const btn = document.querySelector('button[aria-label="Share"], button[aria-label="Compartilhar"]');
-                                        if (btn) { btn.click(); return true; }
-                                        return false;
-                                    }
-                                """)
-                            else:
-                                logger.warning("[PASSO 7] Screenshot deu timeout — pulando page.evaluate e usando locator com timeout explícito.")
-                            if not clicked:
+                        atualizar_heartbeat()
+                        with _hard_timeout(60, f"PASSO 7 share click ({video_url})"):
+                            share_btn = page.locator('button[aria-label="Share"], button[aria-label="Compartilhar"]').first
+                            share_btn.wait_for(state="visible", timeout=30000)
+                            page.wait_for_timeout(1500)
+                            try:
+                                share_btn.click(timeout=15000)
+                            except Exception as click_e:
+                                logger.warning(f"[PASSO 7] Clique normal falhou ({click_e}), tentando force=True...")
                                 share_btn = page.locator('button[aria-label="Share"], button[aria-label="Compartilhar"]').first
                                 share_btn.click(force=True, no_wait_after=True, timeout=15000)
-                            page.wait_for_timeout(2000)
 
                             share_input = page.locator('input[value*="ody.sh"]').first
-                            if not share_input.is_visible(timeout=5000):
+                            try:
+                                share_input.wait_for(state="visible", timeout=15000)
+                            except Exception:
                                 share_input = page.locator('.modal input[type="text"], .dialog input[type="text"]').first
+                                share_input.wait_for(state="visible", timeout=10000)
 
-                            val = share_input.input_value(timeout=15000)
+                            val = share_input.input_value(timeout=10000)
                         if val and "ody.sh" in val:
                             share_link = val
                             logger.info(f"[PASSO 7] Link ody.sh capturado (tentativa {tentativa+1}): {share_link}")
@@ -938,35 +929,26 @@ def publicar_odysee_playwright(tarefa_id, auth_token, title, file_path, slug=Non
                                 pass
                             page.wait_for_timeout(8000)
 
-                            screenshot_ok = True
-                            try:
-                                page.screenshot(path="/app/screenshots_mentoria/07_video_page.png", timeout=15000)
-                            except Exception as e:
-                                screenshot_ok = False
-                                logger.warning(f"[PASSO 7] Screenshot opcional falhou (não crítico): {e}")
-
-                            with _hard_timeout(45, f"PASSO 7 share click ({video_url})"):
-                                clicked = False
-                                if screenshot_ok:
-                                    clicked = page.evaluate("""
-                                        () => {
-                                            const btn = document.querySelector('button[aria-label="Share"], button[aria-label="Compartilhar"]');
-                                            if (btn) { btn.click(); return true; }
-                                            return false;
-                                        }
-                                    """)
-                                else:
-                                    logger.warning("[PASSO 7] Screenshot deu timeout — pulando page.evaluate e usando locator com timeout explícito.")
-                                if not clicked:
+                            atualizar_heartbeat()
+                            with _hard_timeout(60, f"PASSO 7 share click ({video_url})"):
+                                share_btn = page.locator('button[aria-label="Share"], button[aria-label="Compartilhar"]').first
+                                share_btn.wait_for(state="visible", timeout=30000)
+                                page.wait_for_timeout(1500)
+                                try:
+                                    share_btn.click(timeout=15000)
+                                except Exception as click_e:
+                                    logger.warning(f"[PASSO 7] Clique normal falhou ({click_e}), tentando force=True...")
                                     share_btn = page.locator('button[aria-label="Share"], button[aria-label="Compartilhar"]').first
                                     share_btn.click(force=True, no_wait_after=True, timeout=15000)
-                                page.wait_for_timeout(2000)
 
                                 share_input = page.locator('input[value*="ody.sh"]').first
-                                if not share_input.is_visible(timeout=5000):
+                                try:
+                                    share_input.wait_for(state="visible", timeout=15000)
+                                except Exception:
                                     share_input = page.locator('.modal input[type="text"], .dialog input[type="text"]').first
+                                    share_input.wait_for(state="visible", timeout=10000)
 
-                                val = share_input.input_value(timeout=15000)
+                                val = share_input.input_value(timeout=10000)
                             if val and "ody.sh" in val:
                                 share_link = val
                                 logger.info(f"[PASSO 7] Link ody.sh capturado (tentativa {tentativa+1}): {share_link}")
